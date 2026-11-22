@@ -1,4 +1,5 @@
 import { GRADE_POINTS } from '$lib/grading';
+import { PAST_GRADE_LETTERS } from '$lib/types';
 
 export const MAX_NAME_LENGTH = 100;
 
@@ -87,6 +88,71 @@ export const officialGrade: Validator = (value) => {
 	return typeof value === 'string' && value in GRADE_POINTS ? ok(value) : fail('unknown letter grade');
 };
 
+const GRADING_PROFILES = ['standard', 'lenient', 'strict', 'past'];
+
+/** One of the fixed presets; 'standard' is stored as null */
+export const gradingProfile: Validator = (value) => {
+	if (value === null || value === undefined || value === 'standard') return ok(null);
+	return typeof value === 'string' && GRADING_PROFILES.includes(value)
+		? ok(value)
+		: fail("grading profile must be 'standard', 'lenient', 'strict' or 'past'");
+};
+
+export const MAX_SOURCE_LENGTH = 120;
+
+/** { shares: { A: 12, 'A-': 18, … }, source } — percentages per letter, adding up to at most 100 */
+export const pastGrades: Validator = (value) => {
+	if (value === null || value === undefined) return ok(null);
+	if (typeof value !== 'object' || Array.isArray(value)) return fail('past grades must be an object or null');
+	const raw = value as Record<string, unknown>;
+	const sharesIn = raw.shares ?? {};
+	if (typeof sharesIn !== 'object' || sharesIn === null || Array.isArray(sharesIn)) return fail('shares must be an object of letter → %');
+	const unknown = Object.keys(sharesIn).find((key) => !(PAST_GRADE_LETTERS as readonly string[]).includes(key));
+	if (unknown !== undefined) return fail(`shares: unknown letter ${unknown}`);
+
+	const shares = {} as Record<string, number>;
+	let total = 0;
+	for (const letter of PAST_GRADE_LETTERS) {
+		const share = (sharesIn as Record<string, unknown>)[letter] ?? 0;
+		if (!isFiniteNumber(share) || share < 0 || share > 100) return fail(`shares: ${letter} must be between 0 and 100`);
+		shares[letter] = share;
+		total += share;
+	}
+	if (total > 100 + 1e-6) return fail('shares add up to more than 100%');
+
+	const source = raw.source ?? '';
+	if (typeof source !== 'string') return fail('source must be text');
+	if (source.trim().length > MAX_SOURCE_LENGTH) return fail(`source must be at most ${MAX_SOURCE_LENGTH} characters`);
+	return ok({ shares, source: source.trim() });
+};
+
+/** { cutoffs: { A: 78, 'A-': 70, … }, source } — the professor's posted % cutoffs, every letter, falling from A to D */
+export const markCutoffs: Validator = (value) => {
+	if (value === null || value === undefined) return ok(null);
+	if (typeof value !== 'object' || Array.isArray(value)) return fail('mark cutoffs must be an object or null');
+	const raw = value as Record<string, unknown>;
+	const cutoffsIn = raw.cutoffs;
+	if (typeof cutoffsIn !== 'object' || cutoffsIn === null || Array.isArray(cutoffsIn)) return fail('cutoffs must be an object of letter → %');
+	const unknown = Object.keys(cutoffsIn).find((key) => !(PAST_GRADE_LETTERS as readonly string[]).includes(key));
+	if (unknown !== undefined) return fail(`cutoffs: unknown letter ${unknown}`);
+
+	const cutoffs = {} as Record<string, number>;
+	let above: { letter: string; min: number } | null = null;
+	for (const letter of PAST_GRADE_LETTERS) {
+		const min = (cutoffsIn as Record<string, unknown>)[letter];
+		if (min === undefined || min === null) return fail(`cutoffs: ${letter} is missing`);
+		if (!isFiniteNumber(min) || min < 0 || min > 100) return fail(`cutoffs: ${letter} must be between 0 and 100`);
+		if (above && min >= above.min) return fail(`cutoffs: ${letter} (${min}) must be lower than ${above.letter} (${above.min})`);
+		cutoffs[letter] = min;
+		above = { letter, min };
+	}
+
+	const source = typeof raw.source === 'string' ? raw.source.trim() : '';
+	if (!source) return fail('say where the cutoffs came from (source)');
+	if (source.length > MAX_SOURCE_LENGTH) return fail(`source must be at most ${MAX_SOURCE_LENGTH} characters`);
+	return ok({ cutoffs, source });
+};
+
 export const color: Validator = (value) =>
 	typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value) ? ok(value) : fail('color must be a hex value');
 
@@ -122,7 +188,10 @@ export const COURSE_FIELDS: Record<string, Validator> = {
 	fullName: name,
 	classSize,
 	credits,
-	officialGrade
+	officialGrade,
+	gradingProfile,
+	pastGrades,
+	markCutoffs
 };
 
 export function validateField(fields: Record<string, Validator>, field: unknown, value: unknown): Validated {

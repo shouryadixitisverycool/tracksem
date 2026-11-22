@@ -1,7 +1,9 @@
 // Read-only MCP tools: grades, projections and the change log. All scoped to the token's user.
 import type { Course } from '$lib/types';
 import { BRANCHES, COURSE_CREDITS, getCourses, getSemesters } from '$lib/data/courses';
-import { CURVED_CUTOFFS, LETTER_CUTOFFS } from '$lib/grading';
+import { LETTER_CUTOFFS, letterCutoffs } from '$lib/grading';
+import { needCutoffs } from '$lib/curveCutoffs';
+import { STANDARD_CURVE_CUTOFFS } from '$lib/curveGrading';
 import { computeEffectiveCompPct, requiredScoreForPercentile } from '$lib/gradeMath';
 import { courseProgress, requiredAcrossRemaining, requiredPct } from '$lib/need';
 import { listChanges } from '$lib/server/audit';
@@ -12,10 +14,8 @@ import { ToolError, type Tool, type ToolContext } from './types';
 
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 
-const LETTER_MIN = new Map<string, number>(LETTER_CUTOFFS.map((cutoff) => [cutoff.letter, cutoff.min]));
-const CURVED_PERCENTILE = new Map<string, number>(CURVED_CUTOFFS.map((cutoff) => [cutoff.letter, cutoff.percentile]));
 const ABSOLUTE_LETTERS = LETTER_CUTOFFS.map((cutoff) => cutoff.letter);
-const CURVED_LETTERS = CURVED_CUTOFFS.map((cutoff) => cutoff.letter);
+const CURVED_LETTERS = STANDARD_CURVE_CUTOFFS.slice(0, 5).map((cutoff) => cutoff.letter);
 
 /** An optional id argument: undefined when absent, ToolError when malformed */
 function optionalId(args: Record<string, unknown>, key: string): string | undefined {
@@ -137,12 +137,13 @@ export const readTools: Tool[] = [
 		title: 'What do I need',
 		description:
 			'Projects the marks needed to reach a target. Give exactly one of: target (an absolute letter: A, A-, B, B-, C, C-, D, ' +
-			'which maps to its minimum percentage) or targetPct (0–100, a course percentage). ' +
+			'which maps to its minimum percentage, using markCutoffs when the course has them) or targetPct (0–100, a course percentage). ' +
 			'Without componentId: returns the average % needed across all remaining ungraded components. ' +
 			'With componentId: returns the % that component must average (requiredPct), the raw marks (requiredMarks, out of maxScore), ' +
 			'reachable (requiredPct <= 100) and alreadySecured (target already met). mode applies only with componentId: ' +
 			'"same" (default) assumes the other ungraded components score the same % as this one; "last" assumes they are left out, as if this were the last one counted. ' +
-			'curved=true: target must be a curved letter (A, A-, B, B-, C), with componentId. It returns the raw score the component needs for that ' +
+			'curved=true: target must be a curved letter (A, A-, B, B-, C), with componentId. The letter maps to a percentile through the ' +
+			"course's curve cutoffs (its gradingProfile; see curveCutoffs in get_course). It returns the raw score the component needs for that " +
 			'percentile on its class curve (score, out of maxScore), with reachable and assumedStats. It needs class stats entered for the component ' +
 			'and an ungraded component. Also returns secured and maxPossible (0–100 of the course).',
 		inputSchema: {
@@ -200,10 +201,9 @@ export const readTools: Tool[] = [
 
 			if (curved) {
 				if (!componentId) throw new ToolError('curved targets need componentId');
-				if (letter === null || !CURVED_PERCENTILE.has(letter)) {
-					throw new ToolError(`curved target must be one of ${CURVED_LETTERS.join(', ')}`);
-				}
-				const percentile = CURVED_PERCENTILE.get(letter)!;
+				const cutoff = needCutoffs(course).find((c) => c.letter === letter);
+				if (!cutoff) throw new ToolError(`curved target must be one of ${CURVED_LETTERS.join(', ')}`);
+				const percentile = cutoff.percentile;
 				const comp = requireComponent(course, componentId);
 				if (computeEffectiveCompPct(course, comp) !== null) {
 					throw new ToolError('This component already has a score; curved solving only works for ungraded components');
@@ -229,8 +229,9 @@ export const readTools: Tool[] = [
 
 			let targetPct: number;
 			if (letter !== null) {
-				if (!LETTER_MIN.has(letter)) throw new ToolError(`target must be one of ${ABSOLUTE_LETTERS.join(', ')}`);
-				targetPct = LETTER_MIN.get(letter)!;
+				const cutoff = letterCutoffs(course).find((c) => c.letter === letter);
+				if (!cutoff) throw new ToolError(`target must be one of ${ABSOLUTE_LETTERS.join(', ')}`);
+				targetPct = cutoff.min;
 			} else {
 				const value = args.targetPct;
 				if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {

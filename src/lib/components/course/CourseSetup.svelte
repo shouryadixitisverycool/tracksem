@@ -1,7 +1,10 @@
 <script lang="ts">
-    import type { Course } from "$lib/types";
+    import { untrack } from "svelte";
+    import { PAST_GRADE_LETTERS, type Course, type GradingProfile, type MarkCutoffs, type PastGrades } from "$lib/types";
     import { getGrades } from "$lib/stores/grades.svelte";
-    import { LETTERS } from "$lib/grading";
+    import { LETTERS, LETTER_CUTOFFS, getLetterColor, letterCutoffs } from "$lib/grading";
+    import { STANDARD_CURVE_CUTOFFS, getCurvedGradeColor } from "$lib/curveGrading";
+    import { curveCutoffs, pastCutoffs } from "$lib/curveCutoffs";
     import NumberField from "$lib/components/NumberField.svelte";
     import TextField from "./TextField.svelte";
     import SetupRow from "./SetupRow.svelte";
@@ -23,6 +26,92 @@
     const balanced = $derived(Math.abs(total - 100) < 0.01);
     const scale = $derived(Math.max(100, total));
     const uid = $props.id();
+
+    // ─── Curve grading ──────────────────────────────────────────────────────────
+
+    const PROFILES: { id: GradingProfile; label: string; hint: string }[] = [
+        { id: "lenient", label: "lenient", hint: "Every cutoff moves down 0.25 SD together, so no single grade gets easier on its own." },
+        { id: "standard", label: "standard", hint: "The default. Keep this unless you know how the professor grades." },
+        { id: "strict", label: "strict", hint: "Every cutoff moves up 0.25 SD together." },
+        { id: "past", label: "past data", hint: "Only for a real distribution the professor shared. Cutoffs stay between lenient and strict." },
+    ];
+
+    const profile = $derived<GradingProfile>(course.gradingProfile ?? "standard");
+    const cutoffs = $derived(curveCutoffs(course));
+    const past = $derived(profile === "past" && course.pastGrades ? pastCutoffs(course.pastGrades) : null);
+    const clampedCount = $derived(past?.clamped.filter(Boolean).length ?? 0);
+    const pastTotal = $derived(PAST_GRADE_LETTERS.reduce((sum, letter) => sum + (course.pastGrades?.shares[letter] ?? 0), 0));
+    let pastError = $state<string | null>(null);
+
+    function setShare(letter: (typeof PAST_GRADE_LETTERS)[number], value: number | null) {
+        const shares = { ...(course.pastGrades?.shares ?? Object.fromEntries(PAST_GRADE_LETTERS.map((l) => [l, 0]))) } as PastGrades["shares"];
+        shares[letter] = value ?? 0;
+        const total = PAST_GRADE_LETTERS.reduce((sum, l) => sum + shares[l], 0);
+        if (total > 100 + 1e-6) {
+            pastError = `that makes ${fmt(total)}%, more than the whole class`;
+            return;
+        }
+        pastError = null;
+        grades.setPastGrades(course.id, { shares, source: course.pastGrades?.source ?? "" });
+    }
+
+    function setSource(source: string) {
+        const shares = course.pastGrades?.shares ?? (Object.fromEntries(PAST_GRADE_LETTERS.map((l) => [l, 0])) as PastGrades["shares"]);
+        grades.setPastGrades(course.id, { shares, source });
+    }
+
+    // ─── Professor's % cutoffs ──────────────────────────────────────────────────
+
+    type CutoffLetter = (typeof PAST_GRADE_LETTERS)[number];
+    const emptyDraft = () => Object.fromEntries(PAST_GRADE_LETTERS.map((l) => [l, null])) as Record<CutoffLetter, number | null>;
+
+    // Unsaved until every letter and the source are filled in and the cutoffs fall from A to D
+    let markMode = $state<"default" | "prof">(untrack(() => (course.markCutoffs ? "prof" : "default")));
+    let markDraft = $state(untrack(() => ({ ...emptyDraft(), ...(course.markCutoffs?.cutoffs ?? {}) })));
+    let markSource = $state(untrack(() => course.markCutoffs?.source ?? ""));
+    let markError = $state<string | null>(null);
+
+    // Follow edits from elsewhere (another tab, an agent)
+    $effect(() => {
+        const saved = course.markCutoffs;
+        untrack(() => {
+            if (!saved) return;
+            markMode = "prof";
+            markDraft = { ...saved.cutoffs };
+            markSource = saved.source;
+            markError = null;
+        });
+    });
+
+    const markChips = $derived(letterCutoffs(course));
+
+    function markProblem(): string | null {
+        let above: { letter: string; min: number } | null = null;
+        for (const letter of PAST_GRADE_LETTERS) {
+            const min = markDraft[letter];
+            if (min === null) return "Fill in every grade, as posted, to save.";
+            if (min > 100) return `${letter} can't be above 100%.`;
+            if (above && min >= above.min) return `${letter} (${fmt(min)}) has to be lower than ${above.letter} (${fmt(above.min)}).`;
+            above = { letter, min };
+        }
+        if (!markSource.trim()) return "Say where the cutoffs came from to save.";
+        return null;
+    }
+
+    function saveMarks() {
+        markError = markProblem();
+        if (markError) return;
+        const next: MarkCutoffs = { cutoffs: { ...markDraft } as MarkCutoffs["cutoffs"], source: markSource.trim() };
+        if (JSON.stringify(next) === JSON.stringify(course.markCutoffs ?? null)) return;
+        grades.setMarkCutoffs(course.id, next);
+    }
+
+    function setMarkMode(mode: "default" | "prof") {
+        markMode = mode;
+        markError = null;
+        if (mode === "default" && course.markCutoffs) grades.setMarkCutoffs(course.id, null);
+        if (mode === "prof") markError = markProblem();
+    }
 
     // ─── Reorder ────────────────────────────────────────────────────────────────
 
@@ -197,6 +286,120 @@
                 {/each}
             </select>
         </label>
+    </div>
+    <div class="grading-row mono">
+        <span class="dim">curve grading</span>
+        <span class="seg" role="group" aria-label="how the professor curves">
+            {#each PROFILES as option (option.id)}
+                <button class:on={profile === option.id} aria-pressed={profile === option.id} onclick={() => grades.setGradingProfile(course.id, option.id)}>
+                    {option.label}
+                </button>
+            {/each}
+        </span>
+        <span class="dim">cutoffs</span>
+        <div class="cutoffs">
+            {#each cutoffs as cutoff, i (cutoff.letter)}
+                {@const standard = STANDARD_CURVE_CUTOFFS[i].percentile}
+                <span class="cut" class:moved={cutoff.percentile !== standard} class:clamped={past?.clamped[i]}>
+                    <b style="color: {getCurvedGradeColor(cutoff.letter)}">{cutoff.letter}</b> ≥ P{fmt(cutoff.percentile)}
+                    {#if cutoff.percentile !== standard}<s class="dim">P{standard}</s>{/if}
+                </span>
+            {/each}
+        </div>
+        {#if profile === "past"}
+            <div class="past">
+                <span class="dim">% of the class that got each grade last time{pastTotal < 100 ? ` (the other ${fmt(100 - pastTotal)}% got F)` : ""}</span>
+                <div class="past-shares">
+                    {#each PAST_GRADE_LETTERS as letter (letter)}
+                        <label class="field-col" for="{uid}-share-{letter}">
+                            <span style="color: {getCurvedGradeColor(letter)}">{letter}</span>
+                            <NumberField
+                                id="{uid}-share-{letter}"
+                                class="num-input mono"
+                                max={100}
+                                placeholder="0"
+                                value={course.pastGrades?.shares[letter] ?? null}
+                                onCommit={(v) => setShare(letter, v)}
+                            />
+                        </label>
+                    {/each}
+                </div>
+                <label class="past-source">
+                    <span class="dim">source</span>
+                    <TextField class="text-input mono" ariaLabel="source of the past distribution" value={course.pastGrades?.source ?? ""} onCommit={setSource} />
+                </label>
+                {#if pastError}
+                    <span class="error" role="alert">{pastError}</span>
+                {:else if !course.pastGrades}
+                    <span class="warn">Enter last offering's grade split. Until then the standard cutoffs apply.</span>
+                {:else if clampedCount > 0}
+                    <span class="warn">
+                        {clampedCount} cutoff{clampedCount === 1 ? "" : "s"} fell outside the lenient to strict range and {clampedCount === 1 ? "was" : "were"} pulled back
+                        (outlined in orange).
+                    </span>
+                {/if}
+            </div>
+        {/if}
+        <span class="hint dim">{PROFILES.find((option) => option.id === profile)?.hint}</span>
+    </div>
+    <div class="grading-row mono">
+        <span class="dim">% grade cutoffs</span>
+        <span class="seg" role="group" aria-label="cutoffs for the % grade">
+            <button class:on={markMode === "default"} aria-pressed={markMode === "default"} onclick={() => setMarkMode("default")}>tracksem scale</button>
+            <button class:on={markMode === "prof"} aria-pressed={markMode === "prof"} onclick={() => setMarkMode("prof")}>prof's cutoffs</button>
+        </span>
+        <span class="dim">cutoffs</span>
+        <div class="cutoffs">
+            {#each markChips as cutoff, i (cutoff.letter)}
+                {@const standard = LETTER_CUTOFFS[i].min}
+                <span class="cut" class:moved={cutoff.min !== standard}>
+                    <b style="color: {getLetterColor(cutoff.letter)}">{cutoff.letter}</b> ≥ {fmt(cutoff.min)}%
+                    {#if cutoff.min !== standard}<s class="dim">{standard}%</s>{/if}
+                </span>
+            {/each}
+        </div>
+        {#if markMode === "prof"}
+            <div class="past">
+                <span class="dim">minimum course % for each grade, as posted</span>
+                <div class="past-shares">
+                    {#each PAST_GRADE_LETTERS as letter (letter)}
+                        <label class="field-col" for="{uid}-mark-{letter}">
+                            <span style="color: {getLetterColor(letter)}">{letter}</span>
+                            <NumberField
+                                id="{uid}-mark-{letter}"
+                                class="num-input mono"
+                                max={100}
+                                placeholder="?"
+                                value={markDraft[letter]}
+                                onCommit={(v) => {
+                                    markDraft[letter] = v;
+                                    saveMarks();
+                                }}
+                            />
+                        </label>
+                    {/each}
+                </div>
+                <label class="past-source">
+                    <span class="dim">source</span>
+                    <input
+                        type="text"
+                        class="text-input mono"
+                        maxlength="120"
+                        placeholder="e.g. Moodle announcement"
+                        aria-label="where the cutoffs came from"
+                        bind:value={markSource}
+                        onblur={saveMarks}
+                        onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    />
+                </label>
+                {#if markError}
+                    <span class="warn" role="status">{markError}</span>
+                {/if}
+            </div>
+            <span class="hint dim">Copy the table exactly as the professor posted it. Only the % grade uses it, and SGPA uses that % grade for this course.</span>
+        {:else}
+            <span class="hint dim">The default scale. Switch only if the professor has published mark cutoffs.</span>
+        {/if}
     </div>
 </section>
 

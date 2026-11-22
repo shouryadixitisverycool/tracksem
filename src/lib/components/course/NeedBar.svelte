@@ -2,8 +2,9 @@
     import { untrack } from "svelte";
     import type { Component, Course } from "$lib/types";
     import { percentileSolver, requiredScoreForPercentile } from "$lib/gradeMath";
-    import { getCurvedGradeColor, percentileToGrade, type CurvedLetter } from "$lib/curveGrading";
-    import { CURVED_CUTOFFS, LETTER_CUTOFFS, getGradeColor, getLetterGrade } from "$lib/grading";
+    import { getCurvedGradeColor, percentileToGrade } from "$lib/curveGrading";
+    import { courseGradeColor, getLetterColor, getLetterGrade, letterCutoffs } from "$lib/grading";
+    import { curveCutoffs, needCutoffs } from "$lib/curveCutoffs";
     import { otherUngraded, projectedPctIfScored, requiredPct, type NeedMode } from "$lib/need";
     import { fmt, fmtNeed, listNames, type GradeBasis, type TargetLetter } from "./display";
 
@@ -32,16 +33,16 @@
     type Threshold = { letter: string; need: number; color: string; floor: string };
 
     const absolute = $derived<Threshold[]>(
-        LETTER_CUTOFFS.map((cutoff) => ({
+        letterCutoffs(course).map((cutoff) => ({
             letter: cutoff.letter,
             need: ((requiredPct(course, comp.id, cutoff.min, effectiveMode) ?? Infinity) / 100) * axisMax,
-            color: getGradeColor(cutoff.min),
-            floor: `${cutoff.min}%`,
+            color: getLetterColor(cutoff.letter),
+            floor: `${fmt(cutoff.min)}%`,
         }))
     );
 
     const curveResults = $derived(
-        CURVED_CUTOFFS.map((cutoff) => ({ cutoff, required: requiredScoreForPercentile(course, comp.id, cutoff.percentile) }))
+        needCutoffs(course).map((cutoff) => ({ cutoff, required: requiredScoreForPercentile(course, comp.id, cutoff.percentile) }))
     );
     const curveAvailable = $derived(curveResults.some((row) => row.required !== null));
     const curveAssumed = $derived(curveResults.some((row) => row.required?.assumedStats));
@@ -49,7 +50,7 @@
         curveResults.map(({ cutoff, required }) => ({
             letter: cutoff.letter,
             need: required ? (required.score / required.maxScore) * axisMax : Infinity,
-            color: getCurvedGradeColor(cutoff.letter as CurvedLetter),
+            color: getCurvedGradeColor(cutoff.letter),
             floor: `P${cutoff.percentile}`,
         }))
     );
@@ -105,12 +106,13 @@
         if (useCurve) {
             const percentile = solver?.percentileAt((pct / 100) * comp.maxScore) ?? NaN;
             if (Number.isNaN(percentile)) return null;
-            const letter = percentileToGrade(percentile);
+            const letter = percentileToGrade(percentile, curveCutoffs(course));
             return { letter, color: getCurvedGradeColor(letter), detail: `≈P${Math.floor(percentile)}` };
         }
         const total = projectedPctIfScored(course, comp.id, pct, effectiveMode);
         if (total === null) return null;
-        return { letter: getLetterGrade(total), color: getGradeColor(total), detail: `${(Math.floor(total * 10) / 10).toFixed(1)}% overall` };
+        const cutoffs = letterCutoffs(course);
+        return { letter: getLetterGrade(total, cutoffs), color: courseGradeColor(total, cutoffs), detail: `${(Math.floor(total * 10) / 10).toFixed(1)}% overall` };
     });
 
     const inSegment = (segment: { from: number; to: number }) =>

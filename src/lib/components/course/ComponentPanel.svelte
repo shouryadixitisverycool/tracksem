@@ -3,7 +3,7 @@
     import { getGrades, computeEffectiveCompPct, computeEffectiveSubPct, predictItem } from "$lib/stores/grades.svelte";
     import { componentPrediction, explainScale, itemDistribution } from "$lib/gradeMath";
     import { distributionMoments } from "$lib/curveGrading";
-    import { LETTER_CUTOFFS, getGradeColor } from "$lib/grading";
+    import { getGradeColor } from "$lib/grading";
     import { requiredAcrossRemaining } from "$lib/need";
     import NumberField from "$lib/components/NumberField.svelte";
     import ClassStatsFields from "./ClassStatsFields.svelte";
@@ -12,7 +12,7 @@
     import NeedBar from "./NeedBar.svelte";
     import InlineNumber from "./InlineNumber.svelte";
     import ScaleEditor from "./ScaleEditor.svelte";
-    import { countedSubIds, fmt, listNames, scaleSummary, type GradeBasis, type TargetLetter } from "./display";
+    import { countedSubIds, fmt, listNames, scaleSummary, targetMin, type GradeBasis, type TargetLetter } from "./display";
 
     const grades = getGrades();
 
@@ -37,13 +37,14 @@
     const scaledFrom = $derived(scaleSummary(course, comp.scale));
     const scaleInfo = $derived(scaled ? explainScale(course, comp.id) : null);
     const sourceText = $derived(comp.scale?.from === "course" ? "the rest of the course" : scaledFrom);
-    const targetMin = $derived(LETTER_CUTOFFS.find((c) => c.letter === target)?.min ?? 90);
+    const targetPct = $derived(targetMin(course, target));
 
     // Single items
+    const scaledScore = $derived(pct !== null ? (pct / 100) * comp.maxScore : null);
     const prediction = $derived(hasParts ? componentPrediction(course, comp) : predictItem(course, comp, pct));
-    const dist = $derived(!scaled ? itemDistribution(course, comp) : null);
+    const dist = $derived(itemDistribution(course, comp));
     const estimatedSd = $derived(comp.classStdDev == null && dist ? distributionMoments(dist).sd : null);
-    const afterThis = $derived(pct !== null && basis === "absolute" ? requiredAcrossRemaining(course, targetMin) : null);
+    const afterThis = $derived(pct !== null && basis === "absolute" ? requiredAcrossRemaining(course, targetPct) : null);
 
     const rules = $derived.by(() => {
         const bits: string[] = [];
@@ -75,6 +76,25 @@
         {estimatedSd}
         onCommit={(field, value) => grades.updateClassStats(course.id, comp.id, field, value)}
     />
+{/snippet}
+
+{#snippet curveBox(score: number | null, emptyText: string, missingStatsText: string)}
+    {#if dist && comp.classAvg != null}
+        <div class="curve-box">
+            <BellCurve {dist} {score} avg={comp.classAvg} maxScore={comp.maxScore} />
+            <div class="curve-result mono">
+                {#if prediction}
+                    <span class="big-result" style="color: {prediction.color}">P{Math.floor(prediction.percentile)}</span>
+                    <span class="dim">ahead of about {Math.floor(prediction.percentile)}% of the class</span>
+                    <span class="dim">{prediction.letter} on the curve for this item</span>
+                {:else}
+                    <span class="dim">{emptyText}</span>
+                {/if}
+            </div>
+        </div>
+    {:else}
+        <p class="help mono">{missingStatsText}</p>
+    {/if}
 {/snippet}
 
 <section class="panel" aria-labelledby="{uid}-name">
@@ -134,9 +154,21 @@
 
         <div class="sec">
             <div class="sec-label mono">
-                <span>Class stats <span class="lower">· relative scaling places your standing on this curve</span></span>
+                <span>
+                    Class stats
+                    <span class="lower">
+                        · {comp.scale?.mode === "relative"
+                            ? "relative scaling places your standing on this curve"
+                            : "places your scaled score on this curve"}
+                    </span>
+                </span>
             </div>
-            {@render classStats(pct !== null ? (pct / 100) * comp.maxScore : null)}
+            {@render classStats(scaledScore)}
+            {@render curveBox(
+                scaledScore,
+                `waits for marks from ${sourceText} to see where you stand`,
+                `Add at least the average to place your scaled score on ${comp.name}'s curve. Without it, the curve reuses your standing from ${sourceText}.`,
+            )}
         </div>
     {:else if hasParts}
         <div class="part-row part-head mono">
@@ -211,25 +243,11 @@
                 <span>Class stats <span class="lower">· optional, from the results sheet</span></span>
             </div>
             {@render classStats(comp.score)}
-            {#if dist && comp.classAvg != null}
-                <div class="curve-box">
-                    <BellCurve {dist} score={comp.score} avg={comp.classAvg} maxScore={comp.maxScore} />
-                    <div class="curve-result mono">
-                        {#if prediction}
-                            <span class="big-result" style="color: {prediction.color}">P{Math.floor(prediction.percentile)}</span>
-                            <span class="dim">ahead of about {Math.floor(prediction.percentile)}% of the class</span>
-                            <span class="dim">{prediction.letter} on the curve for this item</span>
-                        {:else}
-                            <span class="dim">enter your score to see where you stand</span>
-                        {/if}
-                    </div>
-                </div>
-            {:else}
-                <p class="help mono">
-                    Add at least the average to see where you stand. Std dev is estimated from the highest mark if you
-                    leave it blank.
-                </p>
-            {/if}
+            {@render curveBox(
+                comp.score,
+                "enter your score to see where you stand",
+                "Add at least the average to see where you stand. Std dev is estimated from the highest mark if you leave it blank.",
+            )}
         </div>
     {/if}
 

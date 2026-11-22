@@ -40,6 +40,24 @@ export type Component = {
   classFullPct?: number | null;
 };
 
+export type GradingProfile = 'standard' | 'lenient' | 'strict' | 'past';
+
+export const PAST_GRADE_LETTERS = ['A', 'A-', 'B', 'B-', 'C', 'C-', 'D'] as const;
+
+export type PastGrades = {
+  /** Percentage (0–100) of the class that got each letter; the rest got F */
+  shares: Record<(typeof PAST_GRADE_LETTERS)[number], number>;
+  /** Where the numbers came from, e.g. "prof's slide, 2025" */
+  source: string;
+};
+
+export type MarkCutoffs = {
+  /** Minimum course % for each letter as the professor posted it, A highest */
+  cutoffs: Record<(typeof PAST_GRADE_LETTERS)[number], number>;
+  /** Where the numbers came from, e.g. "Tejas Bodas, Moodle forum" */
+  source: string;
+};
+
 export type Course = {
   id: string;
   name: string;
@@ -51,6 +69,12 @@ export type Course = {
   credits?: number | null;
   /** Final letter grade once officially released; overrides predictions in SGPA/CGPA */
   officialGrade?: string | null;
+  /** How the professor curves; null means standard */
+  gradingProfile?: GradingProfile | null;
+  /** Grade distribution from a past offering, used when gradingProfile is 'past' */
+  pastGrades?: PastGrades | null;
+  /** The professor's posted % cutoffs; they replace the default scale for the % grade */
+  markCutoffs?: MarkCutoffs | null;
   /** Catalog template id the course was seeded from (used by reset) */
   templateId?: string | null;
   semesterId?: string | null;

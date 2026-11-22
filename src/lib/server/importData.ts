@@ -1,4 +1,4 @@
-import type { Component, Course, ScaleRule, SubItem } from '$lib/types';
+import type { Component, Course, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem } from '$lib/types';
 import type { ImportSemester } from './db';
 import * as v from './validation';
 
@@ -102,6 +102,9 @@ function parseCourse(value: unknown, where: string): Course {
 		classSize: check<number | null>(v.classSize, raw.classSize, `${where}.classSize`),
 		credits: check<number | null>(v.credits, raw.credits, `${where}.credits`),
 		officialGrade: check<string | null>(v.officialGrade, raw.officialGrade, `${where}.officialGrade`),
+		gradingProfile: check<GradingProfile | null>(v.gradingProfile, raw.gradingProfile, `${where}.gradingProfile`),
+		pastGrades: check<PastGrades | null>(v.pastGrades, raw.pastGrades, `${where}.pastGrades`),
+		markCutoffs: check<MarkCutoffs | null>(v.markCutoffs, raw.markCutoffs, `${where}.markCutoffs`),
 		templateId: v.isSafeId(raw.templateId) ? raw.templateId : null,
 		components: asArray(raw.components, `${where}.components`, LIMITS.components).map((comp, i) =>
 			parseComponent(comp, `${where}.components[${i}]`)

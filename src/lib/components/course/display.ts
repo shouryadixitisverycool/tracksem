@@ -1,6 +1,6 @@
 import type { Component, Course, ScaleRule } from "$lib/types";
 import { computeEffectiveSubPct, itemLabel } from "$lib/gradeMath";
-import { LETTER_CUTOFFS } from "$lib/grading";
+import { LETTER_CUTOFFS, letterCutoffs } from "$lib/grading";
 import { courseProgress } from "$lib/need";
 
 /** Grades the "need X for …" hints can aim for */
@@ -15,10 +15,21 @@ export function gradeBasis(course: Course): GradeBasis {
     return course.hideAbsoluteGrade && !course.hideRelativeGrade ? "curve" : "absolute";
 }
 
+/** The course's % cutoffs for the target letters (the professor's posted ones when entered) */
+export function targetCutoffs(course: Course) {
+    return letterCutoffs(course).slice(0, TARGETS.length);
+}
+
+/** Minimum course % for a target letter in this course */
+export function targetMin(course: Course, letter: TargetLetter): number {
+    return targetCutoffs(course).find((t) => t.letter === letter)?.min ?? 90;
+}
+
 /** Highest target grade the course can still reach with full marks on everything left */
 export function reachableTarget(course: Course): TargetLetter {
     const { maxPossible } = courseProgress(course);
-    return (TARGETS.find((t) => t.min <= maxPossible + 1e-9) ?? TARGETS[TARGETS.length - 1]).letter;
+    const targets = targetCutoffs(course);
+    return (targets.find((t) => t.min <= maxPossible + 1e-9) ?? targets[targets.length - 1]).letter as TargetLetter;
 }
 
 /** Up to one decimal, without a trailing ".0" */

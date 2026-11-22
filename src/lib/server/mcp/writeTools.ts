@@ -1,6 +1,6 @@
 import { BRANCHES, getCourses, getSemesters } from '$lib/data/courses';
 import { LETTERS } from '$lib/grading';
-import type { Component, Course, SubItem } from '$lib/types';
+import { PAST_GRADE_LETTERS, type Component, type Course, type SubItem } from '$lib/types';
 import * as v from '$lib/server/validation';
 import {
 	addComponent,
@@ -252,6 +252,46 @@ const COURSE_CHANGES: JsonSchema = obj(
 			type: ['string', 'null'],
 			enum: [...LETTERS, null],
 			description: 'Final letter grade once released, or null to clear'
+		},
+		gradingProfile: {
+			type: 'string',
+			enum: ['standard', 'lenient', 'strict', 'past'],
+			description:
+				"How the professor curves. 'lenient'/'strict' move every curved cutoff down/up by 0.25 class SD. " +
+				"'past' derives cutoffs from pastGrades, clamped between lenient and strict. Only set this from what the user says."
+		},
+		pastGrades: {
+			type: ['object', 'null'],
+			description: 'Grade distribution from a past offering, used when gradingProfile is past. null clears it.',
+			properties: {
+				shares: {
+					type: 'object',
+					description: '% of the class that got each letter (0-100, adding up to at most 100); missing letters count as 0',
+					properties: Object.fromEntries(PAST_GRADE_LETTERS.map((letter) => [letter, { type: 'number', minimum: 0, maximum: 100 }])),
+					additionalProperties: false
+				},
+				source: { type: 'string', maxLength: v.MAX_SOURCE_LENGTH, description: "Where the numbers came from, e.g. prof's slide, 2025" }
+			},
+			required: ['shares'],
+			additionalProperties: false
+		},
+		markCutoffs: {
+			type: ['object', 'null'],
+			description:
+				"The professor's posted minimum course % per letter, replacing the default scale for this course's % grade " +
+				'(and SGPA then uses the % letter). Only set this from cutoffs the professor actually published. null clears it.',
+			properties: {
+				cutoffs: {
+					type: 'object',
+					description: 'Every letter A to D, each lower than the one above it (0-100)',
+					properties: Object.fromEntries(PAST_GRADE_LETTERS.map((letter) => [letter, { type: 'number', minimum: 0, maximum: 100 }])),
+					required: [...PAST_GRADE_LETTERS],
+					additionalProperties: false
+				},
+				source: { type: 'string', minLength: 1, maxLength: v.MAX_SOURCE_LENGTH, description: 'Where the cutoffs were published' }
+			},
+			required: ['cutoffs', 'source'],
+			additionalProperties: false
 		},
 		hideAbsoluteGrade: { type: 'boolean', description: 'Hide the absolute grade on the course' },
 		hideRelativeGrade: { type: 'boolean', description: 'Hide the curved (relative) grade on the course' }

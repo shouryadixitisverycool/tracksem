@@ -9,6 +9,7 @@ import {
     getScaleTargetPct,
     predictItem,
     requiredScoreForPercentile,
+    standingOf,
     wouldCreateScaleCycle,
 } from './gradeMath.ts';
 
@@ -256,4 +257,80 @@ test('relative scaling falls back to absolute without stats', () => {
     const b = explainScale(noSource, 'q2')!;
     assert.equal(b.fallback, 'no-source-stats');
     assert.ok(near(b.pct!, 70));
+});
+
+test('an absolute-scaled component with own class stats ranks its scaled score on those stats', () => {
+    const q1 = comp('q1', 15, { score: 76.3, classAvg: 76.3, classStdDev: 10 });
+    const mid = comp('mid', 30, { score: 38.8, classAvg: 38.8, classStdDev: 15 });
+    const q2 = comp('q2', 10, {
+        maxScore: 30,
+        classAvg: 11.21,
+        classMax: 25,
+        classStdDev: 5.69,
+        scale: rule('course'),
+    });
+    const c = course([q1, mid, q2, comp('end', 35), comp('sq', 10)]);
+
+    const pct = computeEffectiveCompPct(c, q2)!;
+    const expected = predictItem(c, q2, pct)!;
+    const pred = componentPrediction(c, q2)!;
+    assert.ok(near(pred.percentile, expected.percentile));
+    assert.ok(pred.percentile > 75 && pred.percentile < 80, `expected ~P77, got ${pred.percentile}`);
+
+    // Because q2's scaled score beats q2's class average, the overall course standing rises above P50
+    const withoutQ2Stats = course([q1, mid, { ...q2, classAvg: null, classMax: null, classStdDev: null }, comp('end', 35), comp('sq', 10)]);
+    assert.ok(Math.abs(courseCurvedGrade(withoutQ2Stats)!.percentile - 50) < 0.5);
+    assert.ok(courseCurvedGrade(c)!.percentile > courseCurvedGrade(withoutQ2Stats)!.percentile + 3);
+});
+
+test('a scaled component with own class stats still predicts when its sources have no stats', () => {
+    const c = course([
+        comp('mid', 30, { score: 80 }),
+        comp('q2', 10, { maxScore: 30, classAvg: 12, classStdDev: 4, scale: abs('mid') }),
+    ]);
+    const pred = componentPrediction(c, c.components[1])!;
+    assert.ok(pred.percentile > 95);
+    const grade = courseCurvedGrade(c)!;
+    assert.ok(near(grade.percentile, pred.percentile));
+    assert.ok(near(grade.coverage, 10 / 40));
+});
+
+test('a scaled sub-item with own class stats ranks its scaled score on those stats', () => {
+    const mid = comp('mid', 30, { score: 60, classAvg: 60, classStdDev: 10 });
+    const q1 = sub('q1', 8, { classAvg: 7, classStdDev: 1.5 });
+    const q2 = sub('q2', null, { classAvg: 4, classStdDev: 1.5, scale: abs('mid') });
+    const c = course([mid, comp('q', 20, { statsMode: 'per-sub', subItems: [q1, q2] })]);
+
+    const expected = predictItem(c, q2, 60)!;
+    assert.ok(near(standingOf(c, 'q2')!.percentile, expected.percentile));
+    assert.ok(standingOf(c, 'q2')!.percentile > 85);
+});
+
+test('scale cycles with own class stats terminate and resolve to null', () => {
+    const stats = { classAvg: 50, classStdDev: 15 };
+    const c = course([
+        comp('a', 20, { ...stats, scale: abs('b') }),
+        comp('b', 20, { ...stats, scale: abs('a') }),
+    ]);
+    assert.equal(componentPrediction(c, c.components[0]), null);
+    assert.equal(courseCurvedGrade(c), null);
+});
+
+test('requiredScoreForPercentile accounts for scaled components with own class stats', () => {
+    for (const mode of ['absolute', 'relative'] as const) {
+        const c = course([
+            comp('mid', 30, { score: 60, classAvg: 55, classStdDev: 15 }),
+            comp('q2', 10, { maxScore: 30, classAvg: 12, classStdDev: 5, scale: rule('course', { mode }) }),
+            comp('end', 60, { classAvg: 50, classStdDev: 15 }),
+        ]);
+
+        const req = requiredScoreForPercentile(c, 'end', 75)!;
+        assert.equal(req.reachable, true);
+        const graded = course([c.components[0], c.components[1], { ...c.components[2], score: req.score }]);
+        assert.ok(Math.abs(courseCurvedGrade(graded)!.percentile - 75) < 0.5, `${mode}: ${courseCurvedGrade(graded)!.percentile}`);
+
+        const unreachable = requiredScoreForPercentile(c, 'end', 99.9)!;
+        assert.equal(unreachable.reachable, false);
+        assert.ok(unreachable.score > 100);
+    }
 });

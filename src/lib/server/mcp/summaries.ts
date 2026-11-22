@@ -1,5 +1,6 @@
 // Computed views of courses for MCP agents. Computed numbers are rounded to 2 decimals.
-import type { Course, ScaleRule } from '../../types.ts';
+import type { Course, GradingProfile, MarkCutoffs, PastGrades, ScaleRule } from '../../types.ts';
+import { curveCutoffs, effectiveProfile } from '../../curveCutoffs.ts';
 import {
 	componentPrediction,
 	computeEffectiveCompPct,
@@ -8,7 +9,7 @@ import {
 	effectiveComponentWeight,
 } from '../../gradeMath.ts';
 import { absoluteGrade, computeGpa, curvedLetter, gradeForGpa, type GpaBasis, type GpaSummary } from '../../gpa.ts';
-import { getLetterGrade } from '../../grading.ts';
+import { getLetterGrade, letterCutoffs } from '../../grading.ts';
 import { courseProgress } from '../../need.ts';
 
 /** One line per course for listings: computed grades, no component tree */
@@ -75,7 +76,10 @@ export type ComponentDetail = {
 
 /** Course-level curved standing; projected fills in ungraded and stat-less components */
 export type CurvedDetail = {
+	/** Letter under the course's curve cutoffs (gradingProfile) */
 	letter: string;
+	/** Letter under the standard cutoffs, for comparison */
+	standardLetter: string;
 	percentile: number;
 	/** Fraction 0–1 of course weight that fed this prediction */
 	coverage: number;
@@ -89,6 +93,13 @@ export type CourseDetail = CourseSummary & {
 	hideAbsoluteGrade: boolean;
 	hideRelativeGrade: boolean;
 	templateId: string | null;
+	/** How the professor curves; 'past' uses pastGrades */
+	gradingProfile: GradingProfile;
+	pastGrades: PastGrades | null;
+	/** Minimum percentile for each curved letter in this course */
+	curveCutoffs: Record<string, number>;
+	/** The professor's posted % cutoffs; when set they grade absolutePct and SGPA uses the % letter */
+	markCutoffs: MarkCutoffs | null;
 	totalWeight: number;
 	curved: CurvedDetail | null;
 	components: ComponentDetail[];
@@ -153,7 +164,7 @@ export function summarizeCourse(course: Course): CourseSummary {
 		credits: course.credits ?? null,
 		officialGrade: course.officialGrade ?? null,
 		absolutePct: round2(absolute),
-		absoluteLetter: absolute === null ? null : getLetterGrade(absolute),
+		absoluteLetter: absolute === null ? null : getLetterGrade(absolute, letterCutoffs(course)),
 		curvedLetter: curved?.letter ?? null,
 		curvedPercentile: round2(curved?.percentile),
 		gradedWeightFraction: totalWeight > 0 ? round2(gradedWeight / totalWeight) ?? 0 : 0,
@@ -167,6 +178,7 @@ function describeCurved(course: Course): CurvedDetail | null {
 	if (!curved) return null;
 	return {
 		letter: curved.letter,
+		standardLetter: curved.standardLetter,
 		percentile: round2(curved.percentile) ?? 0,
 		coverage: round2(curved.coverage) ?? 0,
 		projectedLetter: curved.projected?.letter ?? null,
@@ -208,6 +220,10 @@ export function describeCourse(course: Course): CourseDetail {
 		hideAbsoluteGrade: !!course.hideAbsoluteGrade,
 		hideRelativeGrade: !!course.hideRelativeGrade,
 		templateId: course.templateId ?? null,
+		gradingProfile: effectiveProfile(course),
+		pastGrades: course.pastGrades ?? null,
+		curveCutoffs: Object.fromEntries(curveCutoffs(course).map((cutoff) => [cutoff.letter, cutoff.percentile])),
+		markCutoffs: course.markCutoffs ?? null,
 		totalWeight: course.components.reduce((sum, comp) => sum + comp.weight, 0),
 		curved: describeCurved(course),
 		components: course.components.map((comp) => describeComponent(course, comp)),

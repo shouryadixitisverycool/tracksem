@@ -1,4 +1,4 @@
-import type { Course, Component, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
+import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
 import { getContext, setContext } from 'svelte';
 import {
     computeEffectiveCompPct,
@@ -136,6 +136,29 @@ class GradesStore {
         if (!course) return;
         course.officialGrade = grade;
         this.#patchCourse(courseId, 'officialGrade', grade);
+    }
+
+    setGradingProfile(courseId: string, profile: GradingProfile): void {
+        const course = this.getCourse(courseId);
+        if (!course) return;
+        const stored = profile === 'standard' ? null : profile;
+        if ((course.gradingProfile ?? null) === stored) return;
+        course.gradingProfile = stored;
+        this.#patchCourse(courseId, 'gradingProfile', stored);
+    }
+
+    setPastGrades(courseId: string, past: PastGrades | null): void {
+        const course = this.getCourse(courseId);
+        if (!course) return;
+        course.pastGrades = past;
+        this.#patchCourse(courseId, 'pastGrades', past);
+    }
+
+    setMarkCutoffs(courseId: string, cutoffs: MarkCutoffs | null): void {
+        const course = this.getCourse(courseId);
+        if (!course) return;
+        course.markCutoffs = cutoffs;
+        this.#patchCourse(courseId, 'markCutoffs', cutoffs);
     }
 
     get activeSemester(): SemesterMeta | null {

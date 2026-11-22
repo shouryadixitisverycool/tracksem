@@ -6,16 +6,23 @@ import {
     combinedPercentile,
     conditionalMoments,
     distributionMoments,
+    getCurvedGradeColor,
     gradeFromPercentile,
     inverseNormalCdf,
+    percentileToGrade,
     percentileToScore,
     predictGrade,
     type CombineItem,
+    type CurveCutoff,
+    type CurvedLetter,
     type PredictedGrade,
     type ScoreDistribution,
 } from './curveGrading.ts';
+import { curveCutoffs } from './curveCutoffs.ts';
 
 export interface CourseCurvedGrade extends PredictedGrade {
+    /** Letter under the standard cutoffs, whatever the course's grading profile */
+    standardLetter: CurvedLetter;
     /** Fraction (0–1) of total course weight that fed this prediction */
     coverage: number;
     /** Predicted final standing with ungraded / stat-less components projected in */
@@ -184,21 +191,33 @@ export function computeSubPct(sub: SubItem): number | null {
 }
 
 /** `visited` holds the ids already on the scale chain; revisiting one is a cycle and yields null */
-export function computeEffectiveSubPct(course: Course, sub: SubItem, visited: ReadonlySet<string> = new Set()): number | null {
+function effectiveSubPct(
+    course: Course,
+    sub: SubItem,
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
+): number | null {
     if (visited.has(sub.id)) return null;
     if (!sub.scale) return computeSubPct(sub);
     const item = findItem(course, sub.id);
-    return item ? scaleResult(course, item, new Set(visited).add(sub.id)).pct : null;
+    return item ? scaleResult(course, item, new Set(visited).add(sub.id), overrides).pct : null;
 }
 
-export function computeEffectiveCompPct(course: Course, comp: Component, visited: ReadonlySet<string> = new Set()): number | null {
+function effectiveCompPct(
+    course: Course,
+    comp: Component,
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
+): number | null {
     if (visited.has(comp.id)) return null;
+    const override = overrides?.get(comp.id);
+    if (override) return comp.maxScore > 0 ? (override.score / comp.maxScore) * 100 : null;
     const seen = new Set(visited).add(comp.id);
-    if (comp.scale) return scaleResult(course, { kind: 'component', comp }, seen).pct;
+    if (comp.scale) return scaleResult(course, { kind: 'component', comp }, seen, overrides).pct;
 
     if (comp.subItems && comp.subItems.length > 0) {
         const filled = comp.subItems
-            .map((sub) => computeEffectiveSubPct(course, sub, seen))
+            .map((sub) => effectiveSubPct(course, sub, seen, overrides))
             .filter((pct): pct is number => pct !== null);
         return filled.length === 0 ? null : bestOfAverage(filled, comp.bestOf);
     }
@@ -206,17 +225,35 @@ export function computeEffectiveCompPct(course: Course, comp: Component, visited
     return computeCompPct(comp);
 }
 
-export function getScaleTargetPct(
+function scaleTargetPct(
     course: Course,
     targetId: string | null | undefined,
-    visited: ReadonlySet<string> = new Set(),
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
 ): number | null {
     if (!targetId || visited.has(targetId)) return null;
     const target = findItem(course, targetId);
     if (!target) return null;
     return target.kind === 'component'
-        ? computeEffectiveCompPct(course, target.comp, visited)
-        : computeEffectiveSubPct(course, target.sub, visited);
+        ? effectiveCompPct(course, target.comp, visited, overrides)
+        : effectiveSubPct(course, target.sub, visited, overrides);
+}
+
+/** `visited` holds the ids already on the scale chain; revisiting one is a cycle and yields null */
+export function computeEffectiveSubPct(course: Course, sub: SubItem, visited: ReadonlySet<string> = new Set()): number | null {
+    return effectiveSubPct(course, sub, visited);
+}
+
+export function computeEffectiveCompPct(course: Course, comp: Component, visited: ReadonlySet<string> = new Set()): number | null {
+    return effectiveCompPct(course, comp, visited);
+}
+
+export function getScaleTargetPct(
+    course: Course,
+    targetId: string | null | undefined,
+    visited: ReadonlySet<string> = new Set(),
+): number | null {
+    return scaleTargetPct(course, targetId, visited);
 }
 
 export interface ScaleResult {
@@ -232,12 +269,17 @@ export interface ScaleResult {
 }
 
 /** `visited` must already contain the item's own id */
-function scaleResult(course: Course, item: FoundItem, visited: ReadonlySet<string>): ScaleResult {
+function scaleResult(
+    course: Course,
+    item: FoundItem,
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
+): ScaleResult {
     const own = itemOf(item);
     const rule = own.scale!;
     const sources = scaleSources(course, own.id).map((source) => ({
         ...source,
-        pct: getScaleTargetPct(course, source.id, visited),
+        pct: scaleTargetPct(course, source.id, visited, overrides),
     }));
     const graded = sources.filter((source): source is ScaleSource & { pct: number } => source.pct !== null);
     const result: ScaleResult = { pct: null, mode: 'absolute', fallback: null, standing: null, sources };
@@ -246,7 +288,7 @@ function scaleResult(course: Course, item: FoundItem, visited: ReadonlySet<strin
     result.pct = weightedMean(graded.map((source) => ({ weight: source.weight, value: source.pct })));
     if (rule.mode === 'absolute') return result;
 
-    const standing = sourceStanding(course, graded, visited);
+    const standing = sourceStanding(course, graded, visited, overrides);
     if (!standing) return { ...result, fallback: 'no-source-stats' };
     const dist = itemDistribution(course, own);
     if (!dist || !(own.maxScore > 0)) return { ...result, standing, fallback: 'no-own-stats' };
@@ -270,9 +312,10 @@ function sourceShares(
     id: string,
     visited: ReadonlySet<string>,
     isGraded: (sourceId: string) => boolean = () => false,
+    overrides?: ReadonlyMap<string, Override>,
 ): Map<string, number> {
     const sources = scaleSources(course, id);
-    const graded = sources.filter((source) => isGraded(source.id) || getScaleTargetPct(course, source.id, visited) !== null);
+    const graded = sources.filter((source) => isGraded(source.id) || scaleTargetPct(course, source.id, visited, overrides) !== null);
     const pool = graded.length > 0 ? graded : sources;
     const total = pool.reduce((sum, source) => sum + source.weight, 0);
     return new Map(pool.map((source) => [source.id, total > 0 ? source.weight / total : 1 / pool.length]));
@@ -337,12 +380,17 @@ function expectedTopMean(k: number, n: number): number {
  * (score = μ + σ(√ρ·G + √(1−ρ)·E_j)) the class's best-k-of-n average is higher by
  * σ·√(1−ρ)·E[mean of top k of n normals]; the spread is left unchanged.
  */
-function componentDistribution(course: Course, comp: Component, visited: ReadonlySet<string>): ScoreDistribution | null {
+function componentDistribution(
+    course: Course,
+    comp: Component,
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
+): ScoreDistribution | null {
     const dist = itemDistribution(course, comp);
     if (!dist || !comp.bestOf || !comp.subItems?.length) return dist;
 
     const seen = new Set(visited).add(comp.id);
-    const filled = comp.subItems.filter((sub) => computeEffectiveSubPct(course, sub, seen) !== null).length;
+    const filled = comp.subItems.filter((sub) => effectiveSubPct(course, sub, seen, overrides) !== null).length;
     if (comp.bestOf >= filled) return dist;
 
     const shift = distributionMoments(dist).sd * Math.sqrt(1 - ITEM_CORRELATION) * expectedTopMean(comp.bestOf, filled);
@@ -389,8 +437,9 @@ function isObserved(leaf: Leaf): leaf is Leaf & { dist: ScoreDistribution; score
 }
 
 /**
- * Spread `weight` over the items whose scores determine `id`. Course percentages are linear in
- * item percentages, so a scaled item simply adds its weight to whatever its target expands to.
+ * Spread `weight` over the items whose scores determine `id`. When a scaled item has no class stats
+ * of its own, its weight folds into its scale sources; when it does have its own class stats, its
+ * scaled score is ranked directly on that distribution.
  * Returns false if `id` is already on the chain (a cycle) or doesn't exist.
  */
 function expandTarget(
@@ -419,7 +468,7 @@ function expandScaled(
     overrides?: ReadonlyMap<string, Override>,
 ): boolean {
     let expanded = false;
-    const shares = sourceShares(course, id, visited, (sourceId) => overrides?.has(sourceId) ?? false);
+    const shares = sourceShares(course, id, visited, (sourceId) => overrides?.has(sourceId) ?? false, overrides);
     for (const [sourceId, share] of shares) {
         if (expandTarget(course, sourceId, weight * share, visited, out, overrides)) expanded = true;
     }
@@ -438,6 +487,16 @@ function expandComponent(
     const ungraded: Leaf = { id: comp.id, componentId: comp.id, weight, maxScore: comp.maxScore, dist: null, score: null };
 
     if (comp.scale) {
+        const ownDist = itemDistribution(course, comp);
+        if (ownDist) {
+            const pct = scaleResult(course, { kind: 'component', comp }, seen, overrides).pct;
+            out.add({
+                ...ungraded,
+                dist: ownDist,
+                score: pct === null ? null : (pct / 100) * comp.maxScore,
+            });
+            return;
+        }
         if (!expandScaled(course, comp.id, weight, seen, out, overrides)) out.add(ungraded);
         return;
     }
@@ -450,7 +509,7 @@ function expandComponent(
 
     if (comp.statsMode === 'per-sub' && comp.subItems && comp.subItems.length > 0) {
         const filled = comp.subItems
-            .map((sub) => ({ sub, pct: computeEffectiveSubPct(course, sub, seen) }))
+            .map((sub) => ({ sub, pct: effectiveSubPct(course, sub, seen, overrides) }))
             .filter((entry): entry is { sub: SubItem; pct: number } => entry.pct !== null);
         if (filled.length === 0) {
             out.add(ungraded);
@@ -463,10 +522,10 @@ function expandComponent(
         return;
     }
 
-    const pct = computeEffectiveCompPct(course, comp, visited);
+    const pct = effectiveCompPct(course, comp, visited, overrides);
     out.add({
         ...ungraded,
-        dist: componentDistribution(course, comp, visited),
+        dist: componentDistribution(course, comp, visited, overrides),
         score: pct === null ? null : (pct / 100) * comp.maxScore,
     });
 }
@@ -482,7 +541,18 @@ function expandSub(
 ): void {
     const leaf: Leaf = { id: sub.id, componentId: parent.id, weight, maxScore: sub.maxScore, dist: null, score: null };
     if (sub.scale) {
-        if (!expandScaled(course, sub.id, weight, new Set(visited).add(sub.id), out, overrides)) out.add(leaf);
+        const seen = new Set(visited).add(sub.id);
+        const ownDist = itemDistribution(course, sub);
+        if (ownDist) {
+            const pct = scaleResult(course, { kind: 'sub', sub, parent }, seen, overrides).pct;
+            out.add({
+                ...leaf,
+                dist: ownDist,
+                score: pct === null ? null : (pct / 100) * sub.maxScore,
+            });
+            return;
+        }
+        if (!expandScaled(course, sub.id, weight, seen, out, overrides)) out.add(leaf);
         return;
     }
     out.add({ ...leaf, dist: itemDistribution(course, sub), score: sub.score });
@@ -559,15 +629,23 @@ export function courseCurvedGrade(course: Course): CourseCurvedGrade | null {
     const total = totalCourseWeight(course);
     const used = observed.reduce((sum, leaf) => sum + leaf.weight, 0);
     const projected = projectLeaves(leaves, course.classSize);
+    const cutoffs = curveCutoffs(course);
 
     return {
-        ...current,
+        ...withCutoffs(current, cutoffs),
+        standardLetter: current.letter,
         coverage: total > 0 ? Math.min(used / total, 1) : 0,
-        projected: projected ? gradeFromPercentile(projected.percentile, projected.spread, course.classSize) : null,
+        projected: projected ? withCutoffs(gradeFromPercentile(projected.percentile, projected.spread, course.classSize), cutoffs) : null,
     };
 }
 
-/** A component's own curved standing (scaled components take their sources') */
+/** Re-letter a course-level prediction with the course's own cutoffs */
+function withCutoffs(grade: PredictedGrade, cutoffs: readonly CurveCutoff[]): PredictedGrade {
+    const letter = percentileToGrade(grade.percentile, cutoffs);
+    return { ...grade, letter, color: getCurvedGradeColor(letter) };
+}
+
+/** A component's own curved standing (scaled components use their own class stats when entered, else their sources') */
 export function componentPrediction(course: Course, comp: Component): PredictedGrade | null {
     return itemPrediction(course, comp.id, new Set());
 }
@@ -589,9 +667,14 @@ function itemPrediction(course: Course, id: string, visited: ReadonlySet<string>
 }
 
 /** Combined curve standing of a set of weighted items */
-function sourceStanding(course: Course, sources: ScaleSource[], visited: ReadonlySet<string>): PredictedGrade | null {
+function sourceStanding(
+    course: Course,
+    sources: ScaleSource[],
+    visited: ReadonlySet<string>,
+    overrides?: ReadonlyMap<string, Override>,
+): PredictedGrade | null {
     const out = new LeafSet();
-    for (const source of sources) expandTarget(course, source.id, source.weight > 0 ? source.weight : 1, visited, out);
+    for (const source of sources) expandTarget(course, source.id, source.weight > 0 ? source.weight : 1, visited, out, overrides);
     const observed = out.list().filter(isObserved);
     return combineItems(observed.map(toCombineItem), { classSize: course.classSize });
 }
@@ -634,16 +717,32 @@ export function percentileSolver(course: Course, componentId: string): Percentil
     const assumedStats = ownDist === null;
     const dist = ownDist ?? assumedDistribution(course, comp, courseLeaves(course));
 
-    const leaves = courseLeaves(course, new Map([[comp.id, { dist, score: 0 }]]));
+    const override: Override = { dist, score: 0 };
+    const overrides = new Map([[comp.id, override]]);
+    const leaves = courseLeaves(course, overrides);
+    const hasScaled = course.components.some((c) => !!c.scale || !!c.subItems?.some((s) => !!s.scale));
     const leaf = leaves.find((item) => item.id === comp.id);
-    if (!leaf) return null;
+    if (!leaf && !hasScaled) return null;
+    if (!leaf) {
+        const affectsAny = course.components.some(
+            (c) =>
+                c.weight > 0 &&
+                ((c.scale && scaleShares(course, c.id, comp.id).has(comp.id)) ||
+                    (!c.scale && (c.subItems ?? []).some((s) => s.scale && scaleShares(course, s.id, comp.id).has(comp.id)))),
+        );
+        if (!affectsAny) return null;
+    }
 
     return {
         maxScore: comp.maxScore,
         assumedStats,
         percentileAt(score: number) {
-            leaf.score = score;
-            return projectLeaves(leaves, course.classSize)?.percentile ?? NaN;
+            override.score = score;
+            if (!hasScaled) {
+                leaf!.score = score;
+                return projectLeaves(leaves, course.classSize)?.percentile ?? NaN;
+            }
+            return projectLeaves(courseLeaves(course, overrides), course.classSize)?.percentile ?? NaN;
         },
     };
 }

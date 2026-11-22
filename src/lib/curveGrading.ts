@@ -465,15 +465,21 @@ export function validateStats(item: StatsInput): StatsIssue[] {
 
 export type CurvedLetter = 'A' | 'A-' | 'B' | 'B-' | 'C' | 'C-' | 'D' | 'F';
 
-export function percentileToGrade(percentile: number): CurvedLetter {
-    if (percentile >= 90) return 'A';
-    if (percentile >= 80) return 'A-';
-    if (percentile >= 65) return 'B';
-    if (percentile >= 50) return 'B-';
-    if (percentile >= 35) return 'C';
-    if (percentile >= 20) return 'C-';
-    if (percentile >= 10) return 'D';
-    return 'F';
+export type CurveCutoff = { letter: Exclude<CurvedLetter, 'F'>; percentile: number };
+
+/** Minimum percentile for each letter, highest first; below the last one is F */
+export const STANDARD_CURVE_CUTOFFS: readonly CurveCutoff[] = [
+    { letter: 'A', percentile: 90 },
+    { letter: 'A-', percentile: 80 },
+    { letter: 'B', percentile: 65 },
+    { letter: 'B-', percentile: 50 },
+    { letter: 'C', percentile: 35 },
+    { letter: 'C-', percentile: 20 },
+    { letter: 'D', percentile: 10 },
+];
+
+export function percentileToGrade(percentile: number, cutoffs: readonly CurveCutoff[] = STANDARD_CURVE_CUTOFFS): CurvedLetter {
+    return cutoffs.find((cutoff) => percentile >= cutoff.percentile)?.letter ?? 'F';
 }
 
 // ── Color for curved letter grades ───────────────────────────────────────────

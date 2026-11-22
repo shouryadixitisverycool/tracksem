@@ -1,3 +1,5 @@
+import type { Course } from './types';
+
 /** Absolute letter cutoffs (minimum %), highest first */
 export const LETTER_CUTOFFS = [
     { letter: 'A', min: 90 },
@@ -7,15 +9,6 @@ export const LETTER_CUTOFFS = [
     { letter: 'C', min: 50 },
     { letter: 'C-', min: 40 },
     { letter: 'D', min: 33 },
-] as const;
-
-/** Curved letter cutoffs (minimum percentile) shown in the "what do I need" calculator */
-export const CURVED_CUTOFFS = [
-    { letter: 'A', percentile: 90 },
-    { letter: 'A-', percentile: 80 },
-    { letter: 'B', percentile: 65 },
-    { letter: 'B-', percentile: 50 },
-    { letter: 'C', percentile: 35 },
 ] as const;
 
 /** IIIT-H 10-point scale */
@@ -32,10 +25,40 @@ export const GRADE_POINTS: Record<string, number> = {
 
 export const LETTERS = Object.keys(GRADE_POINTS);
 
+export type LetterCutoff = { letter: (typeof LETTER_CUTOFFS)[number]['letter']; min: number };
+
+/** The course's % cutoffs: the professor's posted ones when entered, else the default scale */
+export function letterCutoffs(course?: Pick<Course, 'markCutoffs'> | null): readonly LetterCutoff[] {
+    const posted = course?.markCutoffs?.cutoffs;
+    if (!posted) return LETTER_CUTOFFS;
+    return LETTER_CUTOFFS.map(({ letter, min }) => ({ letter, min: posted[letter] ?? min }));
+}
+
 /** Letter grade scale: A, A-, B, B-, C, C-, D, F */
-export function getLetterGrade(grade: number | null): string {
+export function getLetterGrade(grade: number | null, cutoffs: readonly LetterCutoff[] = LETTER_CUTOFFS): string {
     if (grade === null) return '—';
-    return LETTER_CUTOFFS.find((cutoff) => grade >= cutoff.min)?.letter ?? 'F';
+    return cutoffs.find((cutoff) => grade >= cutoff.min)?.letter ?? 'F';
+}
+
+const LETTER_COLORS: Record<string, string> = {
+    'A': '#4ade80',
+    'A-': '#86efac',
+    'B': '#60a5fa',
+    'B-': '#93c5fd',
+    'C': '#fbbf24',
+    'C-': '#fcd34d',
+    'D': '#fb923c',
+    'F': '#f87171',
+};
+
+/** Color for a letter, the same tiers as getGradeColor */
+export function getLetterColor(letter: string | null): string {
+    return (letter && LETTER_COLORS[letter]) || '#6b7280';
+}
+
+/** Color for a course %, following the letter it earns under the given cutoffs */
+export function courseGradeColor(grade: number | null, cutoffs: readonly LetterCutoff[] = LETTER_CUTOFFS): string {
+    return grade === null ? getLetterColor(null) : getLetterColor(getLetterGrade(grade, cutoffs));
 }
 
 /** Color for the grade tier */

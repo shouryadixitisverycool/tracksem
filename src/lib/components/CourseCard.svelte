@@ -1,6 +1,6 @@
 <script lang="ts">
     import { getGrades, computeEffectiveCompPct } from "$lib/stores/grades.svelte";
-    import { getGradeColor, getLetterGrade } from "$lib/grading";
+    import { courseGradeColor, getGradeColor, getLetterGrade, letterCutoffs } from "$lib/grading";
     import type { Course } from "$lib/types";
     import { resolve } from "$app/paths";
 
@@ -13,8 +13,9 @@
 
     const proj = $derived(grades.projectedGrade(course.id));
     const totalWeight = $derived(grades.totalWeight(course.id));
-    const gradeColor = $derived(getGradeColor(proj.grade));
-    const letter = $derived(getLetterGrade(proj.grade));
+    const cutoffs = $derived(letterCutoffs(course));
+    const gradeColor = $derived(courseGradeColor(proj.grade, cutoffs));
+    const letter = $derived(getLetterGrade(proj.grade, cutoffs));
     const curved = $derived(grades.curvedGrade(course.id));
 </script>
 

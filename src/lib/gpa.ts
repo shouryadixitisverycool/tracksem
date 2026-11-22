@@ -1,6 +1,6 @@
 import type { Course } from './types';
 import { computeEffectiveCompPct, courseCurvedGrade } from './gradeMath';
-import { GRADE_POINTS, getLetterGrade } from './grading';
+import { GRADE_POINTS, getLetterGrade, letterCutoffs } from './grading';
 
 export type GpaBasis = 'curved' | 'absolute';
 
@@ -24,12 +24,16 @@ export function curvedLetter(course: Course): string | null {
 
 export type GpaGrade = { letter: string | null; source: 'official' | 'curved' | 'absolute' | null };
 
-/** Official grade, else the predicted letter on the chosen basis (falling back to the other); hidden grades are skipped */
+/**
+ * Official grade, else the predicted letter on the chosen basis (falling back to the other); hidden grades are skipped.
+ * A course with the professor's posted % cutoffs is graded on marks, so its % letter comes first whatever the basis.
+ */
 export function gradeForGpa(course: Course, basis: GpaBasis, absolute: number | null, curved: string | null): GpaGrade {
     if (course.officialGrade && course.officialGrade in GRADE_POINTS) {
         return { letter: course.officialGrade, source: 'official' };
     }
-    const abs = absolute !== null && !course.hideAbsoluteGrade ? getLetterGrade(absolute) : null;
+    if (course.markCutoffs) basis = 'absolute';
+    const abs = absolute !== null && !course.hideAbsoluteGrade ? getLetterGrade(absolute, letterCutoffs(course)) : null;
     const cur = curved && !course.hideRelativeGrade ? curved : null;
     const order: ['curved' | 'absolute', string | null][] =
         basis === 'curved' ? [['curved', cur], ['absolute', abs]] : [['absolute', abs], ['curved', cur]];

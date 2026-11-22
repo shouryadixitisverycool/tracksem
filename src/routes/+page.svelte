@@ -415,7 +415,7 @@
                     <div
                         class="overall-pill"
                         style="border-color: {getGpaColor(sgpa.gpa)}40; color: {getGpaColor(sgpa.gpa)}"
-                        title="{sgpa.counted} of {sgpa.total} courses · {sgpa.credits} credits (official grade, else predicted curved letter)"
+                        title="{sgpa.counted} of {sgpa.total} courses · {sgpa.credits} credits (official grade, else predicted curved letter, or the % letter for courses with the professor's cutoffs)"
                     >
                         <span class="mono text-xs" style="opacity: 0.6">SGPA</span>
                         <span class="mono text-sm">{sgpa.gpa.toFixed(2)}</span>

@@ -1,8 +1,10 @@
 <script lang="ts">
     import type { Course } from "$lib/types";
     import type { CourseCurvedGrade } from "$lib/gradeMath";
-    import { getGradeColor, getLetterGrade } from "$lib/grading";
+    import { courseGradeColor, getLetterColor, getLetterGrade, letterCutoffs } from "$lib/grading";
     import { courseProgress } from "$lib/need";
+    import { getCurvedGradeColor } from "$lib/curveGrading";
+    import { PROFILE_LABELS, effectiveProfile } from "$lib/curveCutoffs";
     import { fmt } from "./display";
 
     interface Props {
@@ -15,10 +17,14 @@
 
     let { course, proj, curved, totalWeight, onsetup }: Props = $props();
 
-    const gradeColor = $derived(getGradeColor(proj.grade));
+    const cutoffs = $derived(letterCutoffs(course));
+    const gradeColor = $derived(courseGradeColor(proj.grade, cutoffs));
+    const letter = $derived(getLetterGrade(proj.grade, cutoffs));
+    const defaultLetter = $derived(getLetterGrade(proj.grade));
     const progress = $derived(courseProgress(course));
     const earned = $derived(progress.secured);
     const lost = $derived(Math.max(100 - progress.maxPossible, 0));
+    const profile = $derived(effectiveProfile(course));
     const open = $derived(Math.max(progress.maxPossible - progress.secured, 0));
 </script>
 
@@ -41,11 +47,21 @@
         </div>
         <div class="hero-grades">
             <div class="hero-grade">
-                <div class="letter-grade mono" style="color: {gradeColor}">{getLetterGrade(proj.grade)}</div>
+                <div class="letter-grade mono" style="color: {gradeColor}">{letter}</div>
                 {#if proj.grade !== null}
                     <div class="pct-grade mono" style="color: {gradeColor}">{proj.grade.toFixed(2)}%</div>
                 {:else}
                     <div class="grade-note mono">enter scores to see a grade</div>
+                {/if}
+                {#if course.markCutoffs}
+                    <div class="grade-label mono">
+                        % · <button class="link" onclick={onsetup} title="from {course.markCutoffs.source}">prof's cutoffs</button>
+                    </div>
+                    {#if proj.grade !== null && letter !== defaultLetter}
+                        <div class="std-note mono">
+                            tracksem scale: <b style="color: {getLetterColor(defaultLetter)}">{defaultLetter}</b>
+                        </div>
+                    {/if}
                 {/if}
             </div>
             <div class="hero-grade-divider"></div>
@@ -57,7 +73,17 @@
                     <div class="letter-grade curved-letter mono dim">—</div>
                     <div class="grade-note mono">add class stats to see the curve</div>
                 {/if}
-                <div class="grade-label mono">curved</div>
+                <div class="grade-label mono">
+                    curved
+                    {#if profile !== "standard"}
+                        · <button class="link" onclick={onsetup} title="change how this professor curves">{PROFILE_LABELS[profile]}</button>
+                    {/if}
+                </div>
+                {#if curved && curved.letter !== curved.standardLetter}
+                    <div class="std-note mono">
+                        standard: <b style="color: {getCurvedGradeColor(curved.standardLetter)}">{curved.standardLetter}</b>
+                    </div>
+                {/if}
             </div>
         </div>
     </div>

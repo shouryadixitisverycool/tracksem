@@ -28,9 +28,8 @@
     const color = $derived(getGradeColor(pct));
     const perSub = $derived(comp.statsMode === "per-sub");
     const prediction = $derived.by(() => {
-        if (sub.scale) return standingOf(course, sub.id);
-        if (perSub) return predictItem(course, sub, pct);
-        return predictItem(course, comp, pct);
+        if (perSub) return sub.scale ? standingOf(course, sub.id) : predictItem(course, sub, pct);
+        return predictItem(course, comp, pct) ?? (sub.scale ? standingOf(course, sub.id) : null);
     });
     const scaledFrom = $derived(scaleSummary(course, sub.scale));
     const estimatedSd = $derived.by(() => {

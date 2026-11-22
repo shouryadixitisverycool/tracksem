@@ -2,9 +2,10 @@
     import type { Component, Course } from "$lib/types";
     import { computeEffectiveCompPct, computeEffectiveSubPct } from "$lib/stores/grades.svelte";
     import { componentPrediction, requiredScoreForPercentile } from "$lib/gradeMath";
-    import { CURVED_CUTOFFS, LETTER_CUTOFFS, getGradeColor } from "$lib/grading";
+    import { getGradeColor } from "$lib/grading";
+    import { needCutoffs } from "$lib/curveCutoffs";
     import { requiredPct } from "$lib/need";
-    import { countedSubIds, fmt, fmtNeed, scaleSummary, type GradeBasis, type TargetLetter } from "./display";
+    import { countedSubIds, fmt, fmtNeed, scaleSummary, targetMin, type GradeBasis, type TargetLetter } from "./display";
 
     interface Props {
         course: Course;
@@ -31,7 +32,7 @@
 
     /** Best curved grade still reachable on this component; null when the curve can't be estimated */
     function curveEstimate(): Estimate | null {
-        const results = CURVED_CUTOFFS.map((c) => ({ letter: c.letter, req: requiredScoreForPercentile(course, comp.id, c.percentile) }));
+        const results = needCutoffs(course).map((c) => ({ letter: c.letter, req: requiredScoreForPercentile(course, comp.id, c.percentile) }));
         if (results.every((r) => r.req === null)) return null;
         const best = results.find((r) => r.req?.reachable) ?? results[results.length - 1];
         const need = best.req ? (best.req.score / best.req.maxScore) * 100 : Infinity;
@@ -44,8 +45,7 @@
             const curve = curveEstimate();
             if (curve) return curve;
         }
-        const min = LETTER_CUTOFFS.find((c) => c.letter === target)?.min ?? 90;
-        const need = requiredPct(course, comp.id, min, "same");
+        const need = requiredPct(course, comp.id, targetMin(course, target), "same");
         return need === null ? null : { letter: target, need, curve: false };
     });
 
@@ -124,7 +124,7 @@
 
     <span class="card-foot mono">
         {#if scaledFrom}
-            <span>{comp.scale?.mode}{prediction ? " · " : ""}</span>
+            <span>{comp.scale?.mode}{#if showAvg != null} · class avg {fmt(showAvg)}{/if}{prediction ? " · " : ""}</span>
             {#if prediction}<span style="color: {prediction.color}">P{Math.floor(prediction.percentile)}</span>{/if}
         {:else if pct === null}
             <span class="cyan-link">enter {hasParts ? "scores" : "score"} →</span>

@@ -4,8 +4,17 @@ import Database from 'better-sqlite3';
 import { building } from '$app/environment';
 import { COURSE_CREDITS, DEFAULT_COURSES, catalogIdForName, findTemplate } from '$lib/data/courses';
 import { wouldCreateScaleCycle } from '$lib/gradeMath';
-import type { Course, Component, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
-import { COMPONENT_FIELDS, COURSE_FIELDS, SUB_ITEM_FIELDS, scale as scaleValidator, validateField } from './validation';
+import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
+import {
+	COMPONENT_FIELDS,
+	COURSE_FIELDS,
+	SUB_ITEM_FIELDS,
+	gradingProfile as gradingProfileValidator,
+	markCutoffs as markCutoffsValidator,
+	pastGrades as pastGradesValidator,
+	scale as scaleValidator,
+	validateField
+} from './validation';
 
 type DB = Database.Database;
 
@@ -31,6 +40,9 @@ type CourseRow = {
 	class_size: number | null;
 	credits: number | null;
 	official_grade: string | null;
+	grading_profile: string | null;
+	past_grades: string | null;
+	mark_cutoffs: string | null;
 	template_id: string | null;
 };
 
@@ -277,6 +289,15 @@ const MIGRATIONS: ((db: DB) => void)[] = [
 				 scale_target_id = NULL WHERE scale_target_id IS NOT NULL`
 			).run();
 		}
+	},
+	// 5: per-course grading profile (lenient/strict/past data) and a past grade distribution as JSON
+	(db) => {
+		addColumnIfMissing(db, 'courses', 'grading_profile', 'TEXT');
+		addColumnIfMissing(db, 'courses', 'past_grades', 'TEXT');
+	},
+	// 6: the professor's posted % cutoffs as JSON, replacing the default scale for that course's % grade
+	(db) => {
+		addColumnIfMissing(db, 'courses', 'mark_cutoffs', 'TEXT');
 	}
 ];
 
@@ -290,6 +311,38 @@ function parseScale(text: string | null): ScaleRule | null {
 		return null;
 	}
 }
+
+/** Read the grading profile column; anything unknown counts as standard (null) */
+function parseGradingProfile(text: string | null): GradingProfile | null {
+	const result = gradingProfileValidator(text);
+	return result.ok ? (result.value as GradingProfile | null) : null;
+}
+
+/** Read the JSON past_grades column; anything malformed counts as none */
+function parsePastGrades(text: string | null): PastGrades | null {
+	if (!text) return null;
+	try {
+		const result = pastGradesValidator(JSON.parse(text));
+		return result.ok ? (result.value as PastGrades | null) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Read the JSON mark_cutoffs column; anything malformed counts as none */
+function parseMarkCutoffs(text: string | null): MarkCutoffs | null {
+	if (!text) return null;
+	try {
+		const result = markCutoffsValidator(JSON.parse(text));
+		return result.ok ? (result.value as MarkCutoffs | null) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** JSON-valued course fields are stored as text */
+const jsonColumn = (value: object | null | undefined): string | null => (value ? JSON.stringify(value) : null);
+const JSON_COURSE_FIELDS = new Set(['pastGrades', 'markCutoffs']);
 
 const scaleColumn = (rule: ScaleRule | null | undefined): string | null => (rule ? JSON.stringify(rule) : null);
 
@@ -367,7 +420,7 @@ function migrate(db: DB): void {
 
 const COURSE_COLUMN_NAMES = [
 	'id', 'name', 'full_name', 'color', 'semester_id', 'hide_absolute_grade', 'hide_relative_grade',
-	'class_size', 'credits', 'official_grade', 'template_id'
+	'class_size', 'credits', 'official_grade', 'grading_profile', 'past_grades', 'mark_cutoffs', 'template_id'
 ];
 const COURSE_COLUMNS = COURSE_COLUMN_NAMES.join(', ');
 
@@ -464,6 +517,9 @@ function hydrateCourses(db: DB, courseRows: CourseRow[]): Course[] {
 		classSize: course.class_size,
 		credits: course.credits,
 		officialGrade: course.official_grade,
+		gradingProfile: parseGradingProfile(course.grading_profile),
+		pastGrades: parsePastGrades(course.past_grades),
+		markCutoffs: parseMarkCutoffs(course.mark_cutoffs),
 		templateId: course.template_id,
 		components: compsByCourse.get(course.id) ?? []
 	}));
@@ -472,13 +528,18 @@ function hydrateCourses(db: DB, courseRows: CourseRow[]): Course[] {
 // ─── Insert helpers ──────────────────────────────────────────────────────────
 
 type CourseInsert = Pick<Course, 'name' | 'fullName' | 'color'> &
-	Partial<Pick<Course, 'credits' | 'officialGrade' | 'templateId' | 'classSize' | 'hideAbsoluteGrade' | 'hideRelativeGrade'>>;
+	Partial<
+		Pick<
+			Course,
+			'credits' | 'officialGrade' | 'templateId' | 'classSize' | 'hideAbsoluteGrade' | 'hideRelativeGrade' | 'gradingProfile' | 'pastGrades' | 'markCutoffs'
+		>
+	>;
 
 function insertCourse(db: DB, courseId: string, course: CourseInsert, semesterId: string): void {
 	db.prepare(
 		`INSERT INTO courses (id, name, full_name, color, semester_id, hide_absolute_grade, hide_relative_grade,
-		 class_size, credits, official_grade, template_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		 class_size, credits, official_grade, grading_profile, past_grades, mark_cutoffs, template_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	).run(
 		courseId,
 		course.name,
@@ -490,6 +551,9 @@ function insertCourse(db: DB, courseId: string, course: CourseInsert, semesterId
 		course.classSize ?? null,
 		course.credits ?? null,
 		course.officialGrade ?? null,
+		course.gradingProfile && course.gradingProfile !== 'standard' ? course.gradingProfile : null,
+		jsonColumn(course.pastGrades),
+		jsonColumn(course.markCutoffs),
 		course.templateId ?? null
 	);
 }
@@ -948,7 +1012,10 @@ const COURSE_COL_MAP: Record<string, string> = {
 	hideRelativeGrade: 'hide_relative_grade',
 	classSize: 'class_size',
 	credits: 'credits',
-	officialGrade: 'official_grade'
+	officialGrade: 'official_grade',
+	gradingProfile: 'grading_profile',
+	pastGrades: 'past_grades',
+	markCutoffs: 'mark_cutoffs'
 };
 
 export function updateCourseGradeVisibility(
@@ -967,7 +1034,8 @@ export function updateCourseField(userId: string, id: string, field: string, val
 	if (!validated.ok) return failure(400, validated.error);
 	const db = getDb();
 	if (!ownsCourse(db, userId, id)) return failure(404, 'Course not found');
-	db.prepare(`UPDATE courses SET ${COURSE_COL_MAP[field]} = ? WHERE id = ?`).run(validated.value, id);
+	const stored = JSON_COURSE_FIELDS.has(field) ? jsonColumn(validated.value as object | null) : validated.value;
+	db.prepare(`UPDATE courses SET ${COURSE_COL_MAP[field]} = ? WHERE id = ?`).run(stored, id);
 	return { ok: true };
 }
 

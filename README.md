@@ -89,6 +89,10 @@ The percentage grade uses the absolute cutoffs:
 
 The curved grade goes by your percentile in the class: A from the 90th, A- from the 80th, B from the 65th, B- from the 50th, C from the 35th, C- from the 20th, D from the 10th, and F below that.
 
+Professors don't all curve the same way, so each course's setup has a "curve grading" setting. Lenient moves every cutoff down by a quarter of a standard deviation (A from the 85th, A- from the 72nd, and so on) and strict moves them all up by the same amount. You can't type cutoffs yourself. If the professor shared last year's grade split, "past data" turns it into cutoffs (12% got an A means A starts at the 88th), but each one stays between the lenient and strict values. When the setting changes your letter, the course page also shows what you'd get under standard grading.
+
+Some professors grade on fixed marks instead and post the cutoffs ("A from 78, A- from 70…"). Enter those under "% grade cutoffs" in the course setup, along with where they were posted. The % grade then uses them, SGPA counts that course by its % letter instead of the curve, and the course page shows the default-scale letter next to it whenever the two differ.
+
 SGPA weights each course by its credits. It uses the official grade if you've entered one, and the projected curved grade if not. Courses whose grades you've hidden are left out.
 
 ## Running it yourself
