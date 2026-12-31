@@ -1,10 +1,13 @@
 import { GRADE_POINTS } from '../grading.ts';
 import { PAST_GRADE_LETTERS } from '../types.ts';
 import {
+	TEMPLATE_LIMITS,
 	parseCurriculumTemplate,
 	templateToImportSemesters,
 	type TemplateImportSemester
 } from '../curriculumTemplate.ts';
+import { getCourses, getSemesters, hasCatalogSemester } from '../data/courses.ts';
+import { materializeCatalogCourse } from '../onboarding.ts';
 
 export const MAX_NAME_LENGTH = 100;
 
@@ -282,4 +285,170 @@ export function validateTemplateImportRequest(payload: unknown): Validated<Valid
 		activate,
 		templateName: parsed.template.name
 	});
+}
+
+export type ValidatedBatchSemester = TemplateImportSemester & { id: string };
+export type ValidatedSemesterBatch = { semesters: ValidatedBatchSemester[]; activeIndex: number };
+
+/** Strictly validate a POST /api/semesters/batch body for catalog or template onboarding creation */
+export function validateSemesterBatchRequest(payload: unknown): Validated<ValidatedSemesterBatch> {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return fail('request body must be a JSON object');
+	}
+	const body = payload as Record<string, unknown>;
+
+	if (!Array.isArray(body.semesters) || body.semesters.length === 0) {
+		return fail('semesters: must be a non-empty list');
+	}
+	if (body.semesters.length > TEMPLATE_LIMITS.maxSemesters) {
+		return fail(`semesters: can include at most ${TEMPLATE_LIMITS.maxSemesters} semesters`);
+	}
+
+	if (
+		typeof body.activeIndex !== 'number' ||
+		!Number.isInteger(body.activeIndex) ||
+		body.activeIndex < 0 ||
+		body.activeIndex >= body.semesters.length
+	) {
+		return fail(`activeIndex: must be a whole number between 0 and ${body.semesters.length - 1}`);
+	}
+	const activeIndex = body.activeIndex;
+
+	const rawEntries: { raw: Record<string, unknown>; id: string; label: string }[] = [];
+	const seenIds = new Set<string>();
+	for (let i = 0; i < body.semesters.length; i++) {
+		const item = body.semesters[i];
+		const where = `semesters[${i}]`;
+		if (!item || typeof item !== 'object' || Array.isArray(item)) {
+			return fail(`${where}: must be an object`);
+		}
+		const raw = item as Record<string, unknown>;
+		if (!isSafeId(raw.id)) {
+			return fail(`${where}.id: invalid semester id`);
+		}
+		if (seenIds.has(raw.id)) {
+			return fail(`${where}.id: duplicate semester id ${raw.id}`);
+		}
+		seenIds.add(raw.id);
+
+		const checkedLabel = name(raw.label);
+		if (!checkedLabel.ok) {
+			return fail(`${where}.label: ${checkedLabel.error}`);
+		}
+		rawEntries.push({ raw, id: raw.id, label: checkedLabel.value as string });
+	}
+
+	let resultSemesters: ValidatedBatchSemester[];
+
+	if (body.source === 'catalog') {
+		if (typeof body.branch !== 'string' || getSemesters(body.branch).length === 0) {
+			return fail('branch: unknown catalog branch');
+		}
+		const branch = body.branch;
+		const seenSemesters = new Set<string>();
+		resultSemesters = [];
+
+		for (let i = 0; i < rawEntries.length; i++) {
+			const { raw, id, label } = rawEntries[i];
+			const where = `semesters[${i}]`;
+			if (typeof raw.semester !== 'string' || !hasCatalogSemester(branch, raw.semester)) {
+				return fail(`${where}.semester: unknown semester for ${branch}`);
+			}
+			if (seenSemesters.has(raw.semester)) {
+				return fail(`${where}.semester: duplicate semester ${raw.semester}`);
+			}
+			seenSemesters.add(raw.semester);
+
+			if (!Array.isArray(raw.courseIds)) {
+				return fail(`${where}.courseIds: must be a list`);
+			}
+			const catalogCourses = getCourses(branch, raw.semester);
+			const validCourseIds = new Set(catalogCourses.map((c) => c.id));
+			const wanted = new Set<string>();
+			for (let j = 0; j < raw.courseIds.length; j++) {
+				const cid = raw.courseIds[j];
+				if (!isSafeId(cid)) {
+					return fail(`${where}.courseIds[${j}]: invalid course id`);
+				}
+				if (wanted.has(cid)) {
+					return fail(`${where}.courseIds[${j}]: duplicate course id ${cid}`);
+				}
+				if (!validCourseIds.has(cid)) {
+					return fail(`Course ${cid} is not in ${branch} ${raw.semester} — reload the page`);
+				}
+				wanted.add(cid);
+			}
+
+			const courses = catalogCourses
+				.filter((c) => wanted.has(c.id))
+				.map(materializeCatalogCourse);
+			resultSemesters.push({ id, label, branch, semester: raw.semester, courses });
+		}
+	} else if (body.source === 'template') {
+		const parsed = parseCurriculumTemplate(body.template);
+		if (!parsed.ok) return fail(parsed.error);
+		const tpl = parsed.template;
+
+		const seenIndices = new Set<number>();
+		const selected: { id: string; label: string; index: number; courseIndices: number[] }[] = [];
+
+		for (let i = 0; i < rawEntries.length; i++) {
+			const { raw, id, label } = rawEntries[i];
+			const where = `semesters[${i}]`;
+			if (
+				typeof raw.index !== 'number' ||
+				!Number.isInteger(raw.index) ||
+				raw.index < 0 ||
+				raw.index >= tpl.semesters.length
+			) {
+				return fail(`${where}.index: out of range`);
+			}
+			if (seenIndices.has(raw.index)) {
+				return fail(`${where}.index: duplicate semester index ${raw.index}`);
+			}
+			seenIndices.add(raw.index);
+
+			if (!Array.isArray(raw.courseIndices)) {
+				return fail(`${where}.courseIndices: must be a list`);
+			}
+			const courseCount = tpl.semesters[raw.index].courses.length;
+			const seenCourses = new Set<number>();
+			for (let j = 0; j < raw.courseIndices.length; j++) {
+				const ci = raw.courseIndices[j];
+				if (typeof ci !== 'number' || !Number.isInteger(ci) || ci < 0 || ci >= courseCount) {
+					return fail(`${where}.courseIndices[${j}]: out of range`);
+				}
+				if (seenCourses.has(ci)) {
+					return fail(`${where}.courseIndices[${j}]: duplicate course index ${ci}`);
+				}
+				seenCourses.add(ci);
+			}
+			const courseIndices = [...seenCourses].sort((a, b) => a - b);
+			selected.push({ id, label, index: raw.index, courseIndices });
+		}
+
+		const subTemplate = {
+			...tpl,
+			semesters: selected.map((entry) => {
+				const orig = tpl.semesters[entry.index];
+				return {
+					...orig,
+					label: entry.label,
+					courses: entry.courseIndices.map((ci) => orig.courses[ci])
+				};
+			})
+		};
+
+		const imported = templateToImportSemesters(subTemplate);
+		resultSemesters = imported.map((sem, i) => ({ ...sem, id: selected[i].id }));
+	} else {
+		return fail("source must be 'catalog' or 'template'");
+	}
+
+	const totalCourses = resultSemesters.reduce((sum, s) => sum + s.courses.length, 0);
+	if (totalCourses > TEMPLATE_LIMITS.maxTotalCourses) {
+		return fail(`semesters: total courses (${totalCourses}) exceeds limit of ${TEMPLATE_LIMITS.maxTotalCourses}`);
+	}
+
+	return ok({ semesters: resultSemesters, activeIndex });
 }

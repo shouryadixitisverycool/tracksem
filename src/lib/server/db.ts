@@ -5,6 +5,7 @@ import { building } from '$app/environment';
 import { CUSTOM_TEMPLATE_ID } from '$lib/curriculumTemplate';
 import { COURSE_CREDITS, DEFAULT_COURSES, catalogIdForName, findTemplate } from '$lib/data/courses';
 import { wouldCreateScaleCycle } from '$lib/gradeMath';
+import { materializeCatalogCourse } from '$lib/onboarding';
 import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
 import {
 	COMPONENT_FIELDS,
@@ -867,6 +868,38 @@ export function createSemesterWithCourses(
 	return { semester: getSemesterMeta(db, id)!, courses: getCoursesBySemester(userId, id) };
 }
 
+export type NewSemester = ImportSemester & { id: string };
+
+/** Create several semesters (with courses) and make one active, all in one transaction; 409 if any id exists */
+export function createSemesterBatch(
+	userId: string,
+	semesters: NewSemester[],
+	activeIndex: number
+): Result<{ semesters: SemesterMeta[]; courses: Course[]; activeId: string }> {
+	const db = getDb();
+	const activeId = semesters[activeIndex]?.id;
+	if (!activeId) return failure(400, 'activeIndex is out of range');
+	const created = db.transaction(() => {
+		if (semesters.some((s) => semesterIdTaken(s.id))) return false;
+		for (const s of semesters) {
+			insertSemester(db, userId, s.id, s.label, s.branch, s.semester, false);
+			for (const course of s.courses) createCourse(db, course, course.components, s.id);
+		}
+		db.prepare('UPDATE semesters SET is_active = 0 WHERE user_id = ?').run(userId);
+		db.prepare('UPDATE semesters SET is_active = 1 WHERE id = ? AND user_id = ?').run(activeId, userId);
+		return true;
+	})();
+	if (!created) return failure(409, 'Semester id already exists');
+	return {
+		ok: true,
+		value: {
+			semesters: getAllSemesters(userId),
+			courses: semesters.flatMap((s) => getCoursesBySemester(userId, s.id)),
+			activeId
+		}
+	};
+}
+
 export function setActiveSemester(userId: string, id: string): boolean {
 	const db = getDb();
 	return db.transaction(() => {
@@ -913,24 +946,8 @@ export function deleteSemester(userId: string, id: string): void {
 
 function seedCourses(db: DB, selectedCourses: Course[], semesterId: string): void {
 	for (const selected of selectedCourses) {
-		const template = DEFAULT_COURSES.find((course) => course.id === selected.id);
-		const components = template?.components.length
-			? template.components
-			: selected.components.length
-				? selected.components
-				: defaultComponents();
-		createCourse(
-			db,
-			{
-				name: selected.name,
-				fullName: selected.fullName,
-				color: selected.color,
-				credits: selected.credits ?? COURSE_CREDITS[selected.id] ?? null,
-				templateId: selected.id
-			},
-			components,
-			semesterId
-		);
+		const course = materializeCatalogCourse(selected);
+		createCourse(db, course, course.components, semesterId);
 	}
 }
 
@@ -1474,7 +1491,7 @@ export function getExportData(userId: string): ExportData {
 	};
 }
 
-export type ImportSemester = { label: string; branch: string; semester: string; courses: Course[] };
+export type ImportSemester = { label: string; branch: string; semester: string; courses: Course[]; active?: boolean };
 
 /** Import semesters as new rows with fresh ids; never touches existing data */
 export function importSemesters(
@@ -1485,10 +1502,14 @@ export function importSemesters(
 	const db = getDb();
 	const ids = db.transaction(() => {
 		const hadSemesters = getActiveSemesterId(db, userId) !== null;
-		const shouldActivateFirst = !hadSemesters || options?.activateFirst === true;
+		const activeIdx = !hadSemesters
+			? Math.max(0, semesters.findIndex((s) => s.active))
+			: options?.activateFirst === true
+				? 0
+				: -1;
 		return semesters.map((semester, index) => {
 			const id = crypto.randomUUID();
-			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, shouldActivateFirst && index === 0);
+			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, index === activeIdx);
 			for (const course of semester.courses) createCourse(db, course, course.components, id);
 			return id;
 		});

@@ -310,8 +310,21 @@ test('isCurriculumTemplate and parseImport distinguish full tracksem backups fro
 	const backupParsed = parseImport(fullBackup);
 	assert.equal(backupParsed.ok, true);
 	assert.equal(backupParsed.semesters[0].label, 'CSE · Semester 1 (imported)');
+	assert.equal(backupParsed.semesters[0].active, true);
 	assert.equal(backupParsed.semesters[0].courses[0].officialGrade, 'A');
 	assert.equal(backupParsed.semesters[0].courses[0].components[0].score, 88);
+
+	const multiBackup = parseImport({
+		app: 'tracksem',
+		version: 1,
+		semesters: [
+			{ id: 's1', label: 'Sem 1', branch: 'CSE', semester: 'Semester 1', isActive: false, courses: [] },
+			{ id: 's2', label: 'Sem 2', branch: 'CSE', semester: 'Semester 2', isActive: true, courses: [] }
+		]
+	});
+	assert.equal(multiBackup.ok, true);
+	assert.equal(multiBackup.semesters[0].active, false);
+	assert.equal(multiBackup.semesters[1].active, true);
 
 	const gvTemplate = {
 		template_name: 'Other College',
