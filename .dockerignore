@@ -10,5 +10,4 @@ curriculums/
 presentation-output/
 .env
 .env.*
-supabase
 *.log

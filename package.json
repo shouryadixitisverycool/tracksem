@@ -25,7 +25,6 @@
 		"@types/better-sqlite3": "^7.6.13",
 		"bits-ui": "^2.14.4",
 		"clsx": "^2.1.1",
-		"supabase": "^2.88.0",
 		"svelte": "^5.51.0",
 		"svelte-check": "^4.3.6",
 		"tailwind-merge": "^3.4.0",
@@ -36,8 +35,6 @@
 		"vite": "^7.3.1"
 	},
 	"dependencies": {
-		"@supabase/ssr": "^0.8.0",
-		"@supabase/supabase-js": "^2.98.0",
 		"better-sqlite3": "^12.9.0"
 	}
 }
