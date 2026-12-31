@@ -1,5 +1,10 @@
-import { GRADE_POINTS } from '$lib/grading';
-import { PAST_GRADE_LETTERS } from '$lib/types';
+import { GRADE_POINTS } from '../grading.ts';
+import { PAST_GRADE_LETTERS } from '../types.ts';
+import {
+	parseCurriculumTemplate,
+	templateToImportSemesters,
+	type TemplateImportSemester
+} from '../curriculumTemplate.ts';
 
 export const MAX_NAME_LENGTH = 100;
 
@@ -212,4 +217,69 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
 	} catch {
 		return null;
 	}
+}
+
+export type ValidatedTemplateImport = {
+	semesters: TemplateImportSemester[];
+	activate: boolean;
+	templateName: string | null;
+};
+
+/**
+ * Strictly validate a POST /api/templates/import body.
+ * Accepts either a raw curriculum template JSON object or a wrapper
+ * `{ template, semesterIndices?, labelOverride?, activate? }`.
+ */
+export function validateTemplateImportRequest(payload: unknown): Validated<ValidatedTemplateImport> {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return fail('request body must be a JSON object');
+	}
+	const body = payload as Record<string, unknown>;
+	const isWrapped = Object.hasOwn(body, 'template');
+	const rawTemplate = isWrapped ? body.template : body;
+
+	const parsed = parseCurriculumTemplate(rawTemplate);
+	if (!parsed.ok) return fail(parsed.error);
+
+	const semCount = parsed.template.semesters.length;
+	let semesterIndices: number[] | undefined;
+	if (body.semesterIndices !== undefined && body.semesterIndices !== null) {
+		if (!Array.isArray(body.semesterIndices) || body.semesterIndices.length === 0) {
+			return fail('semesterIndices must be a non-empty list of semester indices');
+		}
+		const seen = new Set<number>();
+		const indices: number[] = [];
+		for (const item of body.semesterIndices) {
+			if (typeof item !== 'number' || !Number.isInteger(item) || item < 0 || item >= semCount) {
+				return fail(`semester index out of range (expected 0 to ${semCount - 1})`);
+			}
+			if (seen.has(item)) return fail(`duplicate semester index ${item}`);
+			seen.add(item);
+			indices.push(item);
+		}
+		semesterIndices = indices;
+	}
+
+	let labelOverride: string | undefined;
+	if (body.labelOverride !== undefined && body.labelOverride !== null && body.labelOverride !== '') {
+		const selectedCount = semesterIndices ? semesterIndices.length : semCount;
+		if (selectedCount !== 1) {
+			return fail('labelOverride can only be used when importing a single semester');
+		}
+		const checkedLabel = name(body.labelOverride);
+		if (!checkedLabel.ok) return fail(`labelOverride: ${checkedLabel.error}`);
+		labelOverride = checkedLabel.value as string;
+	}
+
+	let activate = false;
+	if (body.activate !== undefined) {
+		if (typeof body.activate !== 'boolean') return fail('activate must be true or false');
+		activate = body.activate;
+	}
+
+	return ok({
+		semesters: templateToImportSemesters(parsed.template, { semesterIndices, labelOverride }),
+		activate,
+		templateName: parsed.template.name
+	});
 }

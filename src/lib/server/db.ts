@@ -1473,13 +1473,18 @@ export function getExportData(userId: string): ExportData {
 export type ImportSemester = { label: string; branch: string; semester: string; courses: Course[] };
 
 /** Import semesters as new rows with fresh ids; never touches existing data */
-export function importSemesters(userId: string, semesters: ImportSemester[]): SemesterMeta[] {
+export function importSemesters(
+	userId: string,
+	semesters: ImportSemester[],
+	options?: { activateFirst?: boolean }
+): SemesterMeta[] {
 	const db = getDb();
 	const ids = db.transaction(() => {
 		const hadSemesters = getActiveSemesterId(db, userId) !== null;
+		const shouldActivateFirst = !hadSemesters || options?.activateFirst === true;
 		return semesters.map((semester, index) => {
 			const id = crypto.randomUUID();
-			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, !hadSemesters && index === 0);
+			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, shouldActivateFirst && index === 0);
 			for (const course of semester.courses) createCourse(db, course, course.components, id);
 			return id;
 		});

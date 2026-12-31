@@ -7,6 +7,7 @@
     import SaveStatus from "$lib/components/SaveStatus.svelte";
     import { getGpaColor, getGradeColor } from "$lib/grading";
     import { computeGpa, gradeForGpa } from "$lib/gpa";
+    import { getCourses } from "$lib/data/courses";
 
     const grades = getGrades();
 
@@ -455,6 +456,11 @@
                             <a class="data-item mono" href={resolve("/api/export")} download onclick={() => (dataMenuOpen = false)}
                                 >export JSON</a
                             >
+                            {#if grades.semesters.length > 0}
+                                <a class="data-item mono" href={resolve("/api/export/template")} download onclick={() => (dataMenuOpen = false)}
+                                    >export curriculum template</a
+                                >
+                            {/if}
                             <a class="data-item mono" href={resolve("/api/export/db")} download onclick={() => (dataMenuOpen = false)}
                                 >download database backup</a
                             >
@@ -468,6 +474,12 @@
                                     onchange={handleImport}
                                 />
                             </label>
+                            <a
+                                class="data-item mono"
+                                href={`${resolve("/new-semester")}?mode=template`}
+                                onclick={() => (dataMenuOpen = false)}
+                                >import curriculum template…</a
+                            >
                             {#if page.data.user}
                                 <div class="data-divider" role="separator"></div>
                                 <div class="data-account mono">
@@ -510,7 +522,7 @@
                     >
                         + set up a new semester
                     </button>
-                    {#if grades.activeSemester && grades.activeSemester.branch !== "unknown"}
+                    {#if grades.activeSemester && getCourses(grades.activeSemester.branch, grades.activeSemester.semester).length > 0}
                         <button
                             class="onboard-btn-secondary mono"
                             disabled={seeding}
