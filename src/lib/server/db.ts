@@ -7,6 +7,7 @@ import { COURSE_CREDITS, DEFAULT_COURSES, catalogIdForName, findTemplate } from 
 import { wouldCreateScaleCycle } from '$lib/gradeMath';
 import { materializeCatalogCourse } from '$lib/onboarding';
 import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
+import { deleteUserRecords, type DeleteUserGuard } from './accountDelete';
 import {
 	COMPONENT_FIELDS,
 	COURSE_FIELDS,
@@ -780,6 +781,11 @@ export function setPasswordHash(userId: string, passwordHash: string, keepSessio
 		db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
 		db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(userId, keepSessionId);
 	})();
+}
+
+/** Delete a user and every row owned by them atomically. Returns true if the user existed and passed guards. */
+export function deleteUser(userId: string, guard?: DeleteUserGuard): boolean {
+	return deleteUserRecords(getDb(), userId, guard);
 }
 
 export function createSession(sessionId: string, userId: string, expiresAt: number): void {

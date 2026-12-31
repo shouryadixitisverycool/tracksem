@@ -68,7 +68,7 @@
         const list: { from: number; to: number; letter: string; color: string }[] = [];
         let from = 0;
         let letter = bestSecured?.letter ?? (useCurve ? "below C" : "F");
-        let color = bestSecured?.color ?? "#7a819c";
+        let color = bestSecured?.color ?? "var(--grade-none)";
         for (const t of reachable) {
             list.push({ from, to: t.need, letter, color });
             from = t.need;

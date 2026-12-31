@@ -92,10 +92,10 @@
                     <div class="breadcrumb mono">
                         <span class="dim">tracksem /</span>
                         {#if setup}
-                            <button class="link" style="color: {course.color}" onclick={() => (setup = false)}>{course.name}</button>
+                            <button class="link course-crumb" style="--accent: {course.color}" onclick={() => (setup = false)}>{course.name}</button>
                             <span class="dim">/ setup</span>
                         {:else}
-                            <span style="color: {course.color}">{course.name}</span>
+                            <span class="course-crumb" style="--accent: {course.color}">{course.name}</span>
                         {/if}
                     </div>
                     <SaveStatus />

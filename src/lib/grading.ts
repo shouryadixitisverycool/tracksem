@@ -41,19 +41,19 @@ export function getLetterGrade(grade: number | null, cutoffs: readonly LetterCut
 }
 
 const LETTER_COLORS: Record<string, string> = {
-    'A': '#4ade80',
-    'A-': '#86efac',
-    'B': '#60a5fa',
-    'B-': '#93c5fd',
-    'C': '#fbbf24',
-    'C-': '#fcd34d',
-    'D': '#fb923c',
-    'F': '#f87171',
+    'A': 'var(--grade-a)',
+    'A-': 'var(--grade-a-minus)',
+    'B': 'var(--grade-b)',
+    'B-': 'var(--grade-b-minus)',
+    'C': 'var(--grade-c)',
+    'C-': 'var(--grade-c-minus)',
+    'D': 'var(--grade-d)',
+    'F': 'var(--grade-f)',
 };
 
 /** Color for a letter, the same tiers as getGradeColor */
 export function getLetterColor(letter: string | null): string {
-    return (letter && LETTER_COLORS[letter]) || '#6b7280';
+    return (letter && LETTER_COLORS[letter]) || 'var(--grade-none)';
 }
 
 /** Color for a course %, following the letter it earns under the given cutoffs */
@@ -63,15 +63,15 @@ export function courseGradeColor(grade: number | null, cutoffs: readonly LetterC
 
 /** Color for the grade tier */
 export function getGradeColor(grade: number | null): string {
-    if (grade === null) return '#6b7280';
-    if (grade >= 90) return '#4ade80';
-    if (grade >= 80) return '#86efac';
-    if (grade >= 70) return '#60a5fa';
-    if (grade >= 60) return '#93c5fd';
-    if (grade >= 50) return '#fbbf24';
-    if (grade >= 40) return '#fcd34d';
-    if (grade >= 33) return '#fb923c';
-    return '#f87171';
+    if (grade === null) return 'var(--grade-none)';
+    if (grade >= 90) return 'var(--grade-a)';
+    if (grade >= 80) return 'var(--grade-a-minus)';
+    if (grade >= 70) return 'var(--grade-b)';
+    if (grade >= 60) return 'var(--grade-b-minus)';
+    if (grade >= 50) return 'var(--grade-c)';
+    if (grade >= 40) return 'var(--grade-c-minus)';
+    if (grade >= 33) return 'var(--grade-d)';
+    return 'var(--grade-f)';
 }
 
 /** Color for a value on the 10-point GPA scale, using the matching letter tier */

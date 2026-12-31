@@ -5,6 +5,7 @@
     import { getGrades } from "$lib/stores/grades.svelte";
     import CourseCard from "$lib/components/CourseCard.svelte";
     import SaveStatus from "$lib/components/SaveStatus.svelte";
+    import ThemeSwitcher from "$lib/components/ThemeSwitcher.svelte";
     import { getGpaColor, getGradeColor } from "$lib/grading";
     import { computeGpa, gradeForGpa } from "$lib/gpa";
     import { getCourses } from "$lib/data/courses";
@@ -413,28 +414,32 @@
                 <SaveStatus />
 
                 {#if sgpa.gpa !== null}
+                    {@const sgpaColor = getGpaColor(sgpa.gpa)}
                     <div
                         class="overall-pill"
-                        style="border-color: {getGpaColor(sgpa.gpa)}40; color: {getGpaColor(sgpa.gpa)}"
+                        style="border-color: color-mix(in oklch, {sgpaColor} 35%, transparent); color: {sgpaColor}"
                         title="{sgpa.counted} of {sgpa.total} courses · {sgpa.credits} credits (official grade, else predicted curved letter, or the % letter for courses with the professor's cutoffs)"
                     >
-                        <span class="mono text-xs" style="opacity: 0.6">SGPA</span>
+                        <span class="mono text-xs" style="color: var(--text-secondary)">SGPA</span>
                         <span class="mono text-sm">{sgpa.gpa.toFixed(2)}</span>
                     </div>
                 {/if}
 
                 {#if overall.grade !== null}
+                    {@const avgColor = getGradeColor(overall.grade)}
                     <div
                         class="overall-pill subtle"
-                        style="border-color: {getGradeColor(overall.grade)}40; color: {getGradeColor(overall.grade)}"
+                        style="border-color: color-mix(in oklch, {avgColor} 35%, transparent); color: {avgColor}"
                         title="unweighted average of visible absolute grades"
                     >
                         <span class="mono text-xs">avg {overall.grade.toFixed(1)}%</span>
-                        <span class="mono text-xs" style="opacity: 0.6">
+                        <span class="mono text-xs" style="color: var(--text-secondary)">
                             across {overall.count} course{overall.count > 1 ? "s" : ""}
                         </span>
                     </div>
                 {/if}
+
+                <ThemeSwitcher compact />
 
                 <div class="data-menu">
                     <button
@@ -538,7 +543,7 @@
                         + set up another semester
                     </a>
                     {#if seedError}
-                        <div class="add-hint mono" style="color: #f87171" role="alert">{seedError}</div>
+                        <div class="add-hint mono" style="color: var(--tone-danger)" role="alert">{seedError}</div>
                     {/if}
                 </div>
             </div>
@@ -604,7 +609,7 @@
                         </button>
                     </div>
                     {#if addError}
-                        <div class="add-hint mono text-xs" style="color: #f87171" role="alert">{addError}</div>
+                        <div class="add-hint mono text-xs" style="color: var(--tone-danger)" role="alert">{addError}</div>
                     {/if}
                     <div class="add-hint mono text-xs">
                         defaults: Quiz x2 · Midsem · Endsem
@@ -629,11 +634,11 @@
     }
 
     .header {
-        border-bottom: 1px solid oklch(1 0 0 / 7%);
+        border-bottom: 1px solid var(--border-subtle);
         padding: 1.25rem 2rem;
         position: sticky;
         top: 0;
-        background: oklch(0.08 0.02 265 / 90%);
+        background: var(--bg-header);
         backdrop-filter: blur(12px);
         z-index: 50;
     }
@@ -663,20 +668,20 @@
 
     .brand-icon {
         font-size: 1.5rem;
-        color: #22d3ee;
+        color: var(--tone-accent);
         line-height: 1;
     }
 
     .brand-title {
         font-size: 1.1rem;
         font-weight: 700;
-        color: oklch(0.95 0.01 265);
+        color: var(--text-strong);
         letter-spacing: -0.02em;
     }
 
     .brand-sub {
         font-size: 0.7rem;
-        color: oklch(0.5 0.02 265);
+        color: var(--text-muted);
         margin-top: 1px;
     }
 
@@ -694,13 +699,13 @@
         border: 1px solid;
         border-radius: 20px;
         padding: 0.4rem 0.85rem;
-        background: oklch(1 0 0 / 4%);
+        background: var(--bg-control);
         flex-shrink: 0;
     }
 
     .overall-pill.subtle {
         padding: 0.3rem 0.7rem;
-        opacity: 0.85;
+        opacity: 0.9;
     }
 
     .data-menu {
@@ -708,18 +713,19 @@
     }
 
     .data-trigger {
-        background: oklch(1 0 0 / 4%);
-        border: 1px solid oklch(1 0 0 / 10%);
+        background: var(--bg-control);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
         padding: 0.35rem 0.6rem;
-        color: oklch(0.7 0.02 265);
+        color: var(--text-secondary);
         font-size: 0.68rem;
         cursor: pointer;
     }
 
     .data-trigger:hover {
-        color: oklch(0.9 0.01 265);
-        border-color: oklch(1 0 0 / 18%);
+        color: var(--text-strong);
+        border-color: var(--border-hover);
+        background: var(--bg-control-hover);
     }
 
     .data-dropdown {
@@ -727,10 +733,10 @@
         top: calc(100% + 6px);
         right: 0;
         min-width: 230px;
-        background: oklch(0.13 0.02 265);
-        border: 1px solid oklch(1 0 0 / 14%);
+        background: var(--bg-popover);
+        border: 1px solid var(--border-strong);
         border-radius: 8px;
-        box-shadow: 0 12px 40px oklch(0 0 0 / 50%);
+        box-shadow: var(--shadow-popover);
         z-index: 60;
         padding: 0.35rem 0;
         display: flex;
@@ -741,15 +747,15 @@
         display: block;
         padding: 0.5rem 0.8rem;
         font-size: 0.7rem;
-        color: oklch(0.7 0.02 265);
+        color: var(--text-secondary);
         text-decoration: none;
         cursor: pointer;
     }
 
     .data-item:hover,
     .data-item:focus-within {
-        background: oklch(1 0 0 / 5%);
-        color: #22d3ee;
+        background: var(--bg-control-hover);
+        color: var(--tone-accent);
     }
 
     .data-button {
@@ -762,19 +768,19 @@
     .data-divider {
         height: 1px;
         margin: 0.3rem 0;
-        background: oklch(1 0 0 / 8%);
+        background: var(--border-subtle);
     }
 
     .data-account {
         padding: 0.4rem 0.8rem;
         font-size: 0.7rem;
-        color: oklch(0.85 0.01 265);
+        color: var(--text-primary);
     }
 
     .data-account span {
         display: block;
         margin-top: 2px;
-        color: oklch(0.5 0.02 265);
+        color: var(--text-muted);
     }
 
     .visually-hidden {
@@ -793,11 +799,11 @@
         align-items: center;
         gap: 0.5rem;
         font-size: 0.68rem;
-        color: #4ade80;
+        color: var(--tone-ok);
     }
 
     .data-message.error {
-        color: #f87171;
+        color: var(--tone-danger);
     }
 
     .data-dismiss {
@@ -810,7 +816,7 @@
 
     .sem-error {
         font-size: 0.65rem;
-        color: #f87171;
+        color: var(--tone-danger);
         padding: 0.3rem 0.75rem;
     }
 
@@ -827,11 +833,11 @@
         display: flex;
         align-items: center;
         gap: 0.4rem;
-        background: oklch(1 0 0 / 4%);
-        border: 1px solid oklch(1 0 0 / 10%);
+        background: var(--bg-control);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
         padding: 0.35rem 0.6rem;
-        color: oklch(0.75 0.02 265);
+        color: var(--text-secondary);
         font-size: 0.7rem;
         cursor: pointer;
         transition: all 0.15s ease;
@@ -842,16 +848,16 @@
     }
 
     .sem-trigger:hover {
-        border-color: oklch(1 0 0 / 18%);
-        color: oklch(0.9 0.01 265);
-        background: oklch(1 0 0 / 7%);
+        border-color: var(--border-hover);
+        color: var(--text-strong);
+        background: var(--bg-control-hover);
     }
 
     .active-dot {
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #22d3ee;
+        background: var(--tone-accent);
         flex-shrink: 0;
     }
 
@@ -864,7 +870,7 @@
 
     .sem-chevron {
         font-size: 0.6rem;
-        opacity: 0.5;
+        opacity: 0.6;
         flex-shrink: 0;
     }
 
@@ -884,10 +890,10 @@
         top: calc(100% + 6px);
         left: 0;
         min-width: 260px;
-        background: oklch(0.13 0.02 265);
-        border: 1px solid oklch(1 0 0 / 14%);
+        background: var(--bg-popover);
+        border: 1px solid var(--border-strong);
         border-radius: 8px;
-        box-shadow: 0 12px 40px oklch(0 0 0 / 50%);
+        box-shadow: var(--shadow-popover);
         z-index: 60;
         overflow: hidden;
         padding: 0.4rem 0;
@@ -895,7 +901,7 @@
 
     .sem-dropdown-label {
         font-size: 0.6rem;
-        color: oklch(0.38 0.02 265);
+        color: var(--text-faint);
         letter-spacing: 0.07em;
         text-transform: uppercase;
         padding: 0.3rem 0.75rem 0.5rem;
@@ -913,15 +919,15 @@
 	}
 
 	.sem-row.drag-over-before {
-		box-shadow: inset 0 1px 0 #22d3ee88;
+		box-shadow: inset 0 1px 0 var(--tone-accent-border-strong);
 	}
 
 	.sem-row.drag-over-after {
-		box-shadow: inset 0 -1px 0 #22d3ee88;
+		box-shadow: inset 0 -1px 0 var(--tone-accent-border-strong);
 	}
 
 	.sem-row.active .sem-switch-btn {
-		color: oklch(0.9 0.01 265);
+		color: var(--text-strong);
 	}
 
 	.sem-drag-handle,
@@ -940,19 +946,19 @@
 		border: none;
 		border-radius: 5px;
 		padding: 0;
-		color: oklch(0.35 0.02 265);
+		color: var(--text-faint);
 		cursor: grab;
 		transition: color 0.12s ease, background 0.12s ease;
 	}
 
 	.sem-drag-handle:hover:not(:disabled) {
-		color: oklch(0.7 0.02 265);
-		background: oklch(1 0 0 / 5%);
+		color: var(--text-secondary);
+		background: var(--bg-control-hover);
 	}
 
 	.sem-row.dragging .sem-drag-handle {
 		cursor: grabbing;
-		color: #22d3ee;
+		color: var(--tone-accent);
 	}
 
 	.sem-drag-handle:disabled {
@@ -977,19 +983,19 @@
         padding: 0.4rem 0.35rem;
         cursor: pointer;
         text-align: left;
-        color: oklch(0.65 0.02 265);
+        color: var(--text-secondary);
         transition: all 0.12s ease;
         min-width: 0;
     }
 
     .sem-switch-btn:hover {
-        background: oklch(1 0 0 / 5%);
-        color: oklch(0.9 0.01 265);
+        background: var(--bg-control-hover);
+        color: var(--text-strong);
     }
 
     .sem-indicator {
         font-size: 0.6rem;
-        color: #22d3ee;
+        color: var(--tone-accent);
         flex-shrink: 0;
         width: 10px;
     }
@@ -1005,14 +1011,14 @@
 
     .sem-count {
         font-size: 0.6rem;
-        color: oklch(0.38 0.02 265);
+        color: var(--text-faint);
         flex-shrink: 0;
     }
 
     .sem-icon-btn {
         background: transparent;
         border: none;
-        color: oklch(0.35 0.02 265);
+        color: var(--text-faint);
         font-size: 0.7rem;
         padding: 0.3rem 0.25rem;
         cursor: pointer;
@@ -1023,34 +1029,34 @@
     }
 
     .sem-icon-btn:hover {
-        color: oklch(0.7 0.02 265);
-        background: oklch(1 0 0 / 5%);
+        color: var(--text-secondary);
+        background: var(--bg-control-hover);
     }
 
     .sem-icon-btn.danger:hover {
-        color: #f87171;
+        color: var(--tone-danger);
     }
 
     .sem-rename-input {
         flex: 1;
-        background: oklch(1 0 0 / 5%);
-        border: 1px solid oklch(1 0 0 / 15%);
+        background: var(--bg-input);
+        border: 1px solid var(--border-strong);
         border-radius: 4px;
         padding: 0.25rem 0.4rem;
-        color: oklch(0.9 0.01 265);
+        color: var(--text-primary);
         font-size: 0.7rem;
         outline: none;
         min-width: 0;
     }
 
     .sem-rename-input:focus {
-        border-color: #22d3ee44;
+        border-color: var(--tone-accent-border-strong);
     }
 
     .sem-action-btn {
         background: transparent;
         border: none;
-        color: oklch(0.5 0.02 265);
+        color: var(--text-muted);
         font-size: 0.68rem;
         padding: 0.2rem 0.3rem;
         cursor: pointer;
@@ -1061,16 +1067,16 @@
     }
 
     .sem-action-btn:hover {
-        color: oklch(0.85 0.02 265);
+        color: var(--text-strong);
     }
 
     .sem-action-btn.danger:hover {
-        color: #f87171;
+        color: var(--tone-danger);
     }
 
     .sem-delete-confirm {
         font-size: 0.65rem;
-        color: oklch(0.55 0.02 265);
+        color: var(--text-muted);
         flex: 1;
         min-width: 0;
         white-space: nowrap;
@@ -1080,7 +1086,7 @@
 
     .sem-divider {
         height: 1px;
-        background: oklch(1 0 0 / 8%);
+        background: var(--border-subtle);
         margin: 0.4rem 0;
     }
 
@@ -1090,7 +1096,7 @@
         background: transparent;
         border: none;
         padding: 0.4rem 0.75rem;
-        color: oklch(0.5 0.02 265);
+        color: var(--text-muted);
         font-size: 0.7rem;
         cursor: pointer;
         text-align: left;
@@ -1099,8 +1105,8 @@
     }
 
     .sem-new-btn:hover {
-        color: #22d3ee;
-        background: oklch(1 0 0 / 4%);
+        color: var(--tone-accent);
+        background: var(--bg-control-hover);
     }
 
     /* ── Main layout ────────────────────────────── */
@@ -1115,7 +1121,7 @@
 
     .section-label {
         font-size: 0.7rem;
-        color: oklch(0.4 0.02 265);
+        color: var(--text-faint);
         letter-spacing: 0.05em;
         margin-bottom: 1rem;
     }
@@ -1127,11 +1133,11 @@
     }
 
     .add-card {
-        border: 1px dotted oklch(1 0 0 / 12%);
+        border: 1px dotted var(--border-strong);
         border-radius: 10px;
         padding: 1.25rem;
         min-height: 220px;
-        background: oklch(0.12 0.02 265 / 40%);
+        background: var(--bg-surface-muted);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1144,7 +1150,7 @@
         min-height: 140px;
         border: none;
         background: transparent;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-muted);
         font-size: 0.8rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
@@ -1152,13 +1158,13 @@
     }
 
     .add-card-closed:hover {
-        color: oklch(0.9 0.01 265);
+        color: var(--text-strong);
     }
 
     .modal-backdrop {
         position: fixed;
         inset: 0;
-        background: oklch(0 0 0 / 45%);
+        background: var(--bg-backdrop);
         backdrop-filter: blur(4px);
         border: none;
         padding: 0;
@@ -1179,14 +1185,14 @@
 
     .modal-card {
         width: min(560px, 92vw);
-        background: oklch(0.12 0.02 265);
-        border: 1px solid oklch(1 0 0 / 12%);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
         border-radius: 12px;
         padding: 1.5rem;
         display: flex;
         flex-direction: column;
         gap: 0.8rem;
-        box-shadow: 0 20px 60px oklch(0 0 0 / 40%);
+        box-shadow: var(--shadow-modal);
     }
 
     .modal-header {
@@ -1199,18 +1205,18 @@
     .modal-close {
         font-size: 0.9rem;
         background: none;
-        border: 1px solid oklch(1 0 0 / 12%);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-muted);
         padding: 0.25rem 0.5rem;
         cursor: pointer;
         transition: all 0.15s ease;
     }
 
     .modal-close:hover:enabled {
-        color: oklch(0.9 0.01 265);
-        border-color: oklch(1 0 0 / 18%);
-        background: oklch(1 0 0 / 6%);
+        color: var(--text-strong);
+        border-color: var(--border-hover);
+        background: var(--bg-control-hover);
     }
 
     .modal-close:disabled {
@@ -1221,23 +1227,23 @@
     .add-title {
         font-size: 0.75rem;
         letter-spacing: 0.08em;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-secondary);
         text-transform: uppercase;
     }
 
     .add-input {
-        background: oklch(1 0 0 / 4%);
-        border: 1px solid oklch(1 0 0 / 10%);
+        background: var(--bg-input);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
         padding: 0.45rem 0.6rem;
-        color: oklch(0.9 0.01 265);
+        color: var(--text-primary);
         font-size: 0.75rem;
         outline: none;
     }
 
     .add-input:focus {
-        border-color: color-mix(in oklch, var(--accent, #6b7280) 40%, transparent);
-        box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent, #6b7280) 40%, transparent);
+        border-color: var(--tone-accent-border-strong);
+        box-shadow: 0 0 0 1px var(--tone-accent-border);
     }
 
     .add-row {
@@ -1250,9 +1256,9 @@
         flex: 1;
         font-size: 0.72rem;
         background: none;
-        border: 1px solid oklch(1 0 0 / 12%);
+        border: 1px solid var(--border-strong);
         border-radius: 6px;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-secondary);
         padding: 0.45rem 0.6rem;
         cursor: pointer;
         transition: all 0.15s ease;
@@ -1261,24 +1267,24 @@
     .add-cancel {
         font-size: 0.72rem;
         background: none;
-        border: 1px solid oklch(1 0 0 / 12%);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-muted);
         padding: 0.45rem 0.6rem;
         cursor: pointer;
         transition: all 0.15s ease;
     }
 
     .add-btn:hover:enabled {
-        color: oklch(0.9 0.01 265);
-        border-color: color-mix(in oklch, var(--accent, #6b7280) 40%, transparent);
-        background: color-mix(in oklch, var(--accent, #6b7280) 12%, transparent);
+        color: var(--tone-accent);
+        border-color: var(--tone-accent-border);
+        background: var(--tone-accent-soft);
     }
 
     .add-cancel:hover:enabled {
-        color: oklch(0.9 0.01 265);
-        border-color: oklch(1 0 0 / 18%);
-        background: oklch(1 0 0 / 6%);
+        color: var(--text-strong);
+        border-color: var(--border-hover);
+        background: var(--bg-control-hover);
     }
 
     .add-btn:disabled,
@@ -1289,14 +1295,14 @@
 
     .add-hint {
         font-size: 0.65rem;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-muted);
         margin-top: 0.2rem;
     }
 
     .hint {
         text-align: center;
         font-size: 0.7rem;
-        color: oklch(0.35 0.02 265);
+        color: var(--text-faint);
         margin-top: 2rem;
     }
 
@@ -1311,48 +1317,48 @@
 
     .onboard-card {
         width: min(480px, 100%);
-        background: oklch(0.12 0.02 265);
-        border: 1px solid oklch(1 0 0 / 12%);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
         border-radius: 12px;
         padding: 1.5rem;
         display: flex;
         flex-direction: column;
         gap: 0.8rem;
-        box-shadow: 0 20px 60px oklch(0 0 0 / 40%);
+        box-shadow: var(--shadow-modal);
     }
 
     .onboard-header {
         font-size: 0.75rem;
         letter-spacing: 0.08em;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-secondary);
         text-transform: uppercase;
     }
 
     .onboard-sub {
         font-size: 0.72rem;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-muted);
     }
 
     .onboard-sub strong {
-        color: oklch(0.72 0.02 265);
+        color: var(--text-primary);
         font-weight: 600;
     }
 
     .onboard-btn {
         font-size: 0.72rem;
         background: none;
-        border: 1px solid oklch(1 0 0 / 12%);
+        border: 1px solid var(--border-strong);
         border-radius: 6px;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-secondary);
         padding: 0.5rem 0.6rem;
         cursor: pointer;
         transition: all 0.15s ease;
     }
 
     .onboard-btn:hover:enabled {
-        color: oklch(0.9 0.01 265);
-        border-color: #22d3ee66;
-        background: #22d3ee18;
+        color: var(--tone-accent);
+        border-color: var(--tone-accent-border);
+        background: var(--tone-accent-soft);
     }
 
     .onboard-btn:disabled {
@@ -1363,9 +1369,9 @@
     .onboard-btn-secondary {
         font-size: 0.72rem;
         background: none;
-        border: 1px solid oklch(1 0 0 / 8%);
+        border: 1px solid var(--border-default);
         border-radius: 6px;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-muted);
         padding: 0.5rem 0.6rem;
         cursor: pointer;
         text-decoration: none;
@@ -1374,8 +1380,8 @@
     }
 
     .onboard-btn-secondary:hover:not(:disabled) {
-        color: oklch(0.7 0.02 265);
-        border-color: oklch(1 0 0 / 16%);
+        color: var(--text-primary);
+        border-color: var(--border-hover);
     }
 
     .onboard-btn-secondary:disabled {

@@ -69,14 +69,14 @@
 		align-items: center;
 		justify-content: center;
 		padding: 1.5rem;
-		background: oklch(0.08 0.02 265);
+		background: var(--bg-page);
 	}
 
 	.card {
 		width: 100%;
 		max-width: 400px;
-		background: oklch(0.11 0.02 265);
-		border: 1px solid oklch(1 0 0 / 8%);
+		background: var(--bg-surface);
+		border: 1px solid var(--border-default);
 		border-radius: 12px;
 		padding: 2rem;
 		display: flex;
@@ -86,34 +86,34 @@
 
 	.who {
 		font-size: 0.95rem;
-		color: oklch(0.95 0.01 265);
+		color: var(--text-strong);
 	}
 
 	.who span {
 		display: block;
 		margin-top: 2px;
 		font-size: 0.7rem;
-		color: oklch(0.45 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.title {
 		margin: 0;
 		font-size: 0.95rem;
 		line-height: 1.4;
-		color: oklch(0.92 0.01 265);
+		color: var(--text-primary);
 	}
 
 	.small {
 		margin: 0;
 		font-size: 0.72rem;
-		color: oklch(0.55 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.note {
 		margin: 0;
 		font-size: 0.72rem;
 		line-height: 1.5;
-		color: oklch(0.5 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.choice {
@@ -135,18 +135,18 @@
 		align-items: center;
 		gap: 0.5rem;
 		font-size: 0.8rem;
-		color: oklch(0.85 0.01 265);
+		color: var(--text-primary);
 		cursor: pointer;
 	}
 
 	.choice input {
-		accent-color: #22d3ee;
+		accent-color: var(--tone-accent);
 	}
 
 	.error {
 		margin: 0;
 		font-size: 0.72rem;
-		color: #f87171;
+		color: var(--tone-danger);
 	}
 
 	.actions {
@@ -165,25 +165,25 @@
 	}
 
 	.submit {
-		background: oklch(0.16 0.04 215);
-		border: 1px solid #22d3ee44;
-		color: #22d3ee;
+		background: var(--tone-accent-bg);
+		border: 1px solid var(--tone-accent-border);
+		color: var(--tone-accent);
 	}
 
 	.submit:hover {
-		background: oklch(0.2 0.05 215);
-		border-color: #22d3ee88;
+		background: var(--tone-accent-bg-hover);
+		border-color: var(--tone-accent-border-strong);
 	}
 
 	.deny {
 		background: none;
-		border: 1px solid oklch(1 0 0 / 10%);
-		color: oklch(0.6 0.02 265);
+		border: 1px solid var(--border-default);
+		color: var(--text-secondary);
 	}
 
 	.deny:hover {
-		border-color: oklch(1 0 0 / 25%);
-		color: oklch(0.85 0.01 265);
+		border-color: var(--border-hover);
+		color: var(--text-strong);
 	}
 
 	.mono {

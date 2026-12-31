@@ -8,6 +8,23 @@
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<meta name="theme-color" content="#0b0d17" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<script>
+			(function () {
+				var pref = 'system';
+				try {
+					var stored = localStorage.getItem('tracksem:theme');
+					if (stored === 'light' || stored === 'dark' || stored === 'system') pref = stored;
+				} catch (e) {}
+				var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+				var resolved = pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
+				var root = document.documentElement;
+				root.dataset.theme = resolved;
+				root.classList.toggle('dark', resolved === 'dark');
+				root.style.colorScheme = resolved;
+				var meta = document.querySelector('meta[name="theme-color"]');
+				if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b0d17' : '#f4f6fb');
+			})();
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

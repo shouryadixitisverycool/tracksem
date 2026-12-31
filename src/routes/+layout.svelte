@@ -1,8 +1,9 @@
 <script lang="ts">
 	import "./layout.css";
 	import { provideGrades } from "$lib/stores/grades.svelte";
-	import { untrack } from "svelte";
-	import { base } from "$app/paths";
+	import { theme } from "$lib/stores/theme.svelte";
+	import { onMount, untrack } from "svelte";
+	import { base, resolve } from "$app/paths";
 	import UndoToast from "$lib/components/UndoToast.svelte";
 
 	let { children, data } = $props();
@@ -14,11 +15,37 @@
 	// so new layout data cannot overwrite optimistic edits or pending saves.
 	const grades = provideGrades(untrack(() => data.grades));
 
-	// Refetch when an agent changes data. EventSource reconnects on its own.
+	let bypassBeforeUnload = false;
+
+	function handleAccountDeleted() {
+		bypassBeforeUnload = true;
+		grades.clearPendingForSignOut();
+	}
+
+	onMount(() => {
+		const stopTheme = theme.init();
+		window.addEventListener("tracksem:account-deleted", handleAccountDeleted);
+		return () => {
+			stopTheme();
+			window.removeEventListener("tracksem:account-deleted", handleAccountDeleted);
+		};
+	});
+
+	// Refetch when an agent changes data, or sign out if the account is deleted.
 	$effect(() => {
 		if (!signedIn) return;
 		const events = new EventSource(`${base}/api/events`);
 		let retry: ReturnType<typeof setTimeout> | null = null;
+		let lastErrorCheck = 0;
+
+		const redirectDeleted = () => {
+			if (retry) clearTimeout(retry);
+			handleAccountDeleted();
+			events.close();
+			window.dispatchEvent(new CustomEvent("tracksem:account-deleted"));
+			window.location.assign(resolve("/auth"));
+		};
+
 		events.addEventListener("change", () => {
 			grades.refresh();
 			if (!grades.hasPendingWrites) return;
@@ -28,6 +55,19 @@
 				grades.refresh();
 			}, 1500);
 		});
+		events.addEventListener("deleted", redirectDeleted);
+		events.addEventListener("error", () => {
+			// If a focused tab missed the `deleted` event and reconnect fails with 401,
+			// probe the session even when local edits are pending so we don't strand the tab.
+			const now = Date.now();
+			if (document.visibilityState !== "visible" || now - lastErrorCheck < 5000) return;
+			lastErrorCheck = now;
+			fetch(`${base}/api/semesters`, { cache: "no-store" })
+				.then((res) => {
+					if (res.status === 401) redirectDeleted();
+				})
+				.catch(() => {});
+		});
 		return () => {
 			if (retry) clearTimeout(retry);
 			events.close();
@@ -35,7 +75,7 @@
 	});
 
 	function handleBeforeUnload(event: BeforeUnloadEvent) {
-		if (!grades.hasPendingWrites) return;
+		if (bypassBeforeUnload || !grades.hasPendingWrites) return;
 		event.preventDefault();
 		event.returnValue = "";
 	}

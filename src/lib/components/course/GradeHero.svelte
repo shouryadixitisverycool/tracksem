@@ -31,7 +31,7 @@
 <section class="hero" style="--accent: {course.color}" aria-label="{course.name} grade">
     <div class="hero-top">
         <div>
-            <span class="course-chip mono" style="color: {course.color}; border-color: {course.color}40">{course.name}</span>
+            <span class="course-chip mono">{course.name}</span>
             <h1 class="course-fullname">{course.fullName}</h1>
             <div class="dim mono hero-meta">
                 {proj.filled} of {proj.total} graded
@@ -94,8 +94,8 @@
         <div class="open" style="width: {open}%"></div>
     </div>
     <div class="legend mono">
-        <span style="--c: #4ade80">{earned.toFixed(1)} pts earned</span>
-        <span style="--c: #f8717199">{lost.toFixed(1)} lost</span>
-        <span style="--c: oklch(1 0 0 / 14%)">{open.toFixed(1)} still open</span>
+        <span style="--c: var(--tone-ok)">{earned.toFixed(1)} pts earned</span>
+        <span style="--c: color-mix(in oklch, var(--tone-danger) 70%, transparent)">{lost.toFixed(1)} lost</span>
+        <span style="--c: var(--border-strong)">{open.toFixed(1)} still open</span>
     </div>
 </section>

@@ -213,6 +213,14 @@ export class GradesStore {
         await this.reload();
     }
 
+    /** Cancel pending debounced writes and held-back delete timers when signing out / deleting an account */
+    clearPendingForSignOut(): void {
+        for (const job of this.#deleteJobs.values()) clearTimeout(job.timer);
+        this.#deleteJobs.clear();
+        this.pendingDeletes = [];
+        this.saves.clear();
+    }
+
     /** Switch the viewed + active semester; courses are already loaded, the DB write is queued */
     switchSemester(id: string): void {
         if (id === this.activeSemesterId || !this.semesters.some((s) => s.id === id)) return;

@@ -35,12 +35,12 @@
         align-items: center;
         gap: 0.75rem;
         padding: 0.6rem 0.75rem;
-        background: oklch(0.16 0.025 265);
-        border: 1px solid oklch(1 0 0 / 14%);
+        background: var(--bg-toast);
+        border: 1px solid var(--border-strong);
         border-radius: 8px;
-        box-shadow: 0 12px 32px oklch(0 0 0 / 45%);
+        box-shadow: var(--shadow-popover);
         font-size: 0.75rem;
-        color: oklch(0.8 0.01 265);
+        color: var(--text-secondary);
     }
     .toast-text {
         flex: 1;
@@ -50,22 +50,22 @@
         white-space: nowrap;
     }
     .toast-text strong {
-        color: oklch(0.95 0.01 265);
+        color: var(--text-strong);
         font-weight: 600;
     }
     .undo-btn {
         min-height: 36px;
         padding: 0 0.9rem;
-        background: #22d3ee18;
-        border: 1px solid #22d3ee50;
+        background: var(--tone-accent-bg);
+        border: 1px solid var(--tone-accent-border);
         border-radius: 6px;
-        color: #22d3ee;
+        color: var(--tone-accent);
         font: inherit;
         font-weight: 600;
         cursor: pointer;
     }
     .undo-btn:hover {
-        background: #22d3ee28;
+        background: var(--tone-accent-bg-hover);
     }
     .countdown {
         position: absolute;
@@ -73,7 +73,7 @@
         bottom: 0;
         height: 2px;
         width: 100%;
-        background: #22d3ee;
+        background: var(--tone-accent);
         transform-origin: left;
         animation-name: shrink;
         animation-timing-function: linear;

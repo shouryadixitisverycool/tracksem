@@ -12,38 +12,57 @@ export const GET: RequestHandler = ({ locals, request }) => {
 
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
+			let closed = false;
+			let debounce: ReturnType<typeof setTimeout> | null = null;
+
 			// A timer can fire after the stream closed; throwing there would crash the process
 			const send = (text: string) => {
+				if (closed) return;
 				try {
 					controller.enqueue(encoder.encode(text));
 				} catch {
 					cleanup();
 				}
 			};
-			let debounce: ReturnType<typeof setTimeout> | null = null;
 
-			const unsubscribe = subscribeUserChanges(userId, () => {
-				if (debounce) clearTimeout(debounce);
-				debounce = setTimeout(() => {
-					debounce = null;
-					send('event: change\ndata: {}\n\n');
-				}, DEBOUNCE_MS);
-			});
-			const ping = setInterval(() => send(': ping\n\n'), PING_MS);
-
-			cleanup = () => {
-				if (debounce) clearTimeout(debounce);
-				clearInterval(ping);
-				unsubscribe();
-			};
-			request.signal.addEventListener('abort', () => {
+			const closeStream = () => {
 				cleanup();
 				try {
 					controller.close();
 				} catch {
-					// already cancelled
+					// already closed or cancelled
 				}
-			}, { once: true });
+			};
+
+			const unsubscribe = subscribeUserChanges(
+				userId,
+				() => {
+					if (debounce) clearTimeout(debounce);
+					debounce = setTimeout(() => {
+						debounce = null;
+						send('event: change\ndata: {}\n\n');
+					}, DEBOUNCE_MS);
+				},
+				() => {
+					send('event: deleted\ndata: {}\n\n');
+					closeStream();
+				}
+			);
+			const ping = setInterval(() => send(': ping\n\n'), PING_MS);
+
+			cleanup = () => {
+				if (closed) return;
+				closed = true;
+				if (debounce) {
+					clearTimeout(debounce);
+					debounce = null;
+				}
+				clearInterval(ping);
+				request.signal.removeEventListener('abort', closeStream);
+				unsubscribe();
+			};
+
+			request.signal.addEventListener('abort', closeStream, { once: true });
 			send(': connected\n\n');
 		},
 		cancel() {
