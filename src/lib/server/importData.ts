@@ -138,6 +138,7 @@ export function parseImport(payload: unknown): { ok: true; semesters: ImportSeme
 				label: `${text(raw.label, `${where}.label`, `Semester ${i + 1}`)} (imported)`,
 				branch: text(raw.branch, `${where}.branch`, 'unknown'),
 				semester: text(raw.semester, `${where}.semester`, 'unknown'),
+				active: raw.isActive === true,
 				courses: asArray(raw.courses, `${where}.courses`, LIMITS.courses).map((course, j) =>
 					parseCourse(course, `${where}.courses[${j}]`)
 				)

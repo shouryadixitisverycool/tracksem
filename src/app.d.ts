@@ -9,6 +9,9 @@ declare global {
 			/** Set only on /mcp requests that carry a valid bearer token */
 			agent: AgentAuth | null;
 		}
+		interface PageState {
+			onboardingStep?: 1;
+		}
 		// interface PageData {}
 	}
 }

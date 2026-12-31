@@ -518,9 +518,9 @@
                     </div>
                     <button
                         class="onboard-btn mono"
-                        onclick={() => goto(resolve('/new-semester'))}
+                        onclick={openAddCourse}
                     >
-                        + set up a new semester
+                        + add your first course
                     </button>
                     {#if grades.activeSemester && getCourses(grades.activeSemester.branch, grades.activeSemester.semester).length > 0}
                         <button
@@ -531,6 +531,12 @@
                             {seeding ? "seeding..." : "re-seed from catalog"}
                         </button>
                     {/if}
+                    <a
+                        class="onboard-btn-secondary mono"
+                        href={resolve('/new-semester')}
+                    >
+                        + set up another semester
+                    </a>
                     {#if seedError}
                         <div class="add-hint mono" style="color: #f87171" role="alert">{seedError}</div>
                     {/if}
@@ -1362,10 +1368,12 @@
         color: oklch(0.45 0.02 265);
         padding: 0.5rem 0.6rem;
         cursor: pointer;
+        text-decoration: none;
+        text-align: center;
         transition: all 0.15s ease;
     }
 
-    .onboard-btn-secondary:hover:enabled {
+    .onboard-btn-secondary:hover:not(:disabled) {
         color: oklch(0.7 0.02 265);
         border-color: oklch(1 0 0 / 16%);
     }

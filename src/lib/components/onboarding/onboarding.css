@@ -1,0 +1,1379 @@
+.onboarding-page {
+	--ob-accent: var(--tone-accent, #22d3ee);
+	--ob-accent-soft: var(--tone-accent-soft, #22d3ee14);
+	--ob-accent-border: var(--tone-accent-border, #22d3ee55);
+	--ob-accent-border-strong: var(--tone-accent-border-strong, #22d3ee99);
+	--ob-header: var(--bg-header, oklch(0.08 0.02 265 / 90%));
+	--ob-surface: var(--bg-surface, oklch(0.115 0.022 265));
+	--ob-surface-raised: var(--bg-surface-raised, oklch(0.13 0.025 265));
+	--ob-surface-subtle: var(--bg-surface-subtle, oklch(1 0 0 / 2.5%));
+	--ob-control: var(--bg-control, oklch(1 0 0 / 4%));
+	--ob-control-hover: var(--bg-control-hover, oklch(1 0 0 / 7%));
+	--ob-input: var(--bg-input, oklch(0.08 0.02 265));
+	--ob-border-subtle: var(--border-subtle, oklch(1 0 0 / 6%));
+	--ob-border: var(--border-default, oklch(1 0 0 / 9%));
+	--ob-border-strong: var(--border-strong, oklch(1 0 0 / 15%));
+	--ob-border-hover: var(--border-hover, oklch(1 0 0 / 22%));
+	--ob-text-strong: var(--text-strong, oklch(0.95 0.01 265));
+	--ob-text: var(--text-primary, oklch(0.92 0.01 265));
+	--ob-text-secondary: var(--text-secondary, oklch(0.74 0.02 265));
+	--ob-text-muted: var(--text-muted, oklch(0.64 0.02 265));
+	--ob-text-faint: var(--text-faint, oklch(0.56 0.02 265));
+	--ob-danger: var(--tone-danger, #f87171);
+	--ob-danger-bg: var(--tone-danger-bg, oklch(0.14 0.03 25));
+	--ob-danger-border: var(--tone-danger-border, #f8717144);
+	--ob-caution: var(--tone-caution, #fbbf24);
+	--ob-caution-border: var(--tone-caution-border, #facc1566);
+	--ob-shadow: var(--shadow-modal, 0 20px 60px oklch(0 0 0 / 45%));
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	color: var(--ob-text);
+}
+
+.onboarding-page .visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.onboarding-page :is(button, a, input, select, textarea, summary):focus-visible {
+	outline: 2px solid var(--ob-accent);
+	outline-offset: 2px;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────── */
+
+.onboarding-page .ob-header {
+	position: sticky;
+	top: 0;
+	z-index: 50;
+	background: var(--ob-header);
+	backdrop-filter: blur(12px);
+	border-bottom: 1px solid var(--ob-border-subtle);
+	padding: 1.25rem 2rem;
+}
+
+.onboarding-page .ob-header-inner {
+	max-width: 1200px;
+	margin: 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.onboarding-page .ob-brand {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	font-size: 0.88rem;
+}
+
+.onboarding-page .ob-brand-icon {
+	font-size: 1.25rem;
+	color: var(--ob-accent);
+	line-height: 1;
+}
+
+.onboarding-page .ob-brand-title {
+	font-weight: 700;
+	color: var(--ob-text-strong);
+	letter-spacing: -0.02em;
+}
+
+.onboarding-page .ob-brand-sep {
+	color: var(--ob-text-faint);
+}
+
+.onboarding-page .ob-brand-sub {
+	font-size: 0.75rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-header-action {
+	font-size: 0.72rem;
+	color: var(--ob-text-muted);
+	text-decoration: none;
+	background: none;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	padding: 0.35rem 0.6rem;
+	cursor: pointer;
+	letter-spacing: 0.03em;
+}
+
+.onboarding-page .ob-header-action:hover {
+	color: var(--ob-text-strong);
+	border-color: var(--ob-border);
+	background: var(--ob-control);
+}
+
+/* ── Main container & headings ───────────────────────────────────────────── */
+
+.onboarding-page .ob-main {
+	flex: 1;
+	width: 100%;
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 2rem 2rem 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.onboarding-page .ob-title {
+	font-size: 1.35rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--ob-text-strong);
+	margin: 0;
+	line-height: 1.25;
+}
+
+.onboarding-page .ob-title:focus {
+	outline: none;
+}
+
+.onboarding-page .ob-title:focus-visible {
+	outline: 2px solid var(--ob-accent);
+	outline-offset: 4px;
+	border-radius: 4px;
+}
+
+.onboarding-page .ob-intro {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	max-width: 68ch;
+}
+
+.onboarding-page .ob-subcopy {
+	margin: 0;
+	font-size: 0.8rem;
+	line-height: 1.55;
+	color: var(--ob-text-secondary);
+}
+
+.onboarding-page .ob-quick-hatches {
+	margin: 0;
+	font-size: 0.72rem;
+	line-height: 1.65;
+	color: var(--ob-text-muted);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.35rem;
+}
+
+.onboarding-page .ob-section-label {
+	margin: 0;
+	font-size: 0.62rem;
+	font-weight: 500;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--ob-text-muted);
+}
+
+/* ── Step indicator ──────────────────────────────────────────────────────── */
+
+.onboarding-page .ob-steps {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.68rem;
+}
+
+.onboarding-page .ob-step {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-step + .ob-step::before {
+	content: '';
+	display: inline-block;
+	width: 1.5rem;
+	height: 1px;
+	background: var(--ob-border-strong);
+	margin-right: 0.1rem;
+}
+
+.onboarding-page .ob-step-num {
+	width: 1.4rem;
+	height: 1.4rem;
+	border-radius: 4px;
+	border: 1px solid var(--ob-border);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 0.66rem;
+	color: var(--ob-text-muted);
+	flex-shrink: 0;
+}
+
+.onboarding-page .ob-step.done .ob-step-num {
+	background: var(--ob-accent-soft);
+	border-color: var(--ob-accent-border);
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-step.current {
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-step.current .ob-step-num {
+	border-color: var(--ob-accent);
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-step-label {
+	letter-spacing: 0.02em;
+}
+
+/* ── Shared badges, tags, buttons, inputs, notices ───────────────────────── */
+
+.onboarding-page .ob-badge {
+	display: inline-flex;
+	align-items: center;
+	font-size: 0.62rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	padding: 0.15rem 0.45rem;
+	border: 1px solid var(--ob-accent-border);
+	border-radius: 4px;
+	color: var(--ob-accent);
+	background: var(--ob-accent-soft);
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-tag {
+	display: inline-flex;
+	align-items: center;
+	font-size: 0.6rem;
+	letter-spacing: 0.06em;
+	padding: 0.12rem 0.4rem;
+	border-radius: 4px;
+	border: 1px solid var(--ob-border);
+	color: var(--ob-text-muted);
+	background: var(--ob-control);
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-tag-accent {
+	border-color: var(--ob-accent-border);
+	color: var(--ob-accent);
+	background: var(--ob-accent-soft);
+}
+
+.onboarding-page .ob-tag-caution {
+	border-color: var(--ob-caution-border);
+	color: var(--ob-caution);
+	background: color-mix(in oklch, var(--ob-caution) 10%, transparent);
+}
+
+.onboarding-page .ob-btn-primary {
+	font-size: 0.74rem;
+	font-weight: 500;
+	background: var(--ob-accent-soft);
+	border: 1px solid var(--ob-accent-border-strong);
+	border-radius: 6px;
+	color: var(--ob-accent);
+	padding: 0.5rem 0.9rem;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-btn-primary:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--ob-accent) 18%, transparent);
+}
+
+.onboarding-page .ob-btn-ghost {
+	font-size: 0.72rem;
+	background: none;
+	border: 1px solid var(--ob-border);
+	border-radius: 6px;
+	color: var(--ob-text-muted);
+	padding: 0.5rem 0.8rem;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-btn-ghost:hover:not(:disabled) {
+	color: var(--ob-text-strong);
+	border-color: var(--ob-border-hover);
+	background: var(--ob-control);
+}
+
+.onboarding-page :is(.ob-btn-primary, .ob-btn-ghost, .ob-program, .ob-hatch):disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.onboarding-page .ob-link {
+	background: none;
+	border: 0;
+	padding: 0;
+	font-size: inherit;
+	color: var(--ob-accent);
+	cursor: pointer;
+	text-decoration: none;
+}
+
+.onboarding-page .ob-link:hover:not(:disabled) {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.onboarding-page .ob-link:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.onboarding-page .ob-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.onboarding-page .ob-field-label {
+	font-size: 0.62rem;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-input,
+.onboarding-page .ob-select,
+.onboarding-page .ob-textarea {
+	width: 100%;
+	background: var(--ob-control);
+	border: 1px solid var(--ob-border);
+	border-radius: 6px;
+	padding: 0.48rem 0.65rem;
+	color: var(--ob-text-strong);
+	font-size: 0.75rem;
+}
+
+.onboarding-page .ob-input:focus,
+.onboarding-page .ob-select:focus,
+.onboarding-page .ob-textarea:focus {
+	border-color: var(--ob-accent-border-strong);
+	box-shadow: 0 0 0 1px var(--ob-accent-border);
+}
+
+.onboarding-page :is(.ob-input, .ob-select, .ob-textarea):focus:where(:not(:focus-visible)) {
+	outline: none;
+}
+
+.onboarding-page .ob-input:disabled,
+.onboarding-page .ob-textarea:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.onboarding-page .ob-select {
+	appearance: none;
+	cursor: pointer;
+	padding-right: 2rem;
+	background-color: var(--ob-input);
+	background-image: linear-gradient(45deg, transparent 50%, var(--ob-text-muted) 50%),
+		linear-gradient(135deg, var(--ob-text-muted) 50%, transparent 50%);
+	background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+	background-size: 5px 5px, 5px 5px;
+	background-repeat: no-repeat;
+}
+
+.onboarding-page .ob-textarea {
+	resize: vertical;
+	min-height: 6.5rem;
+	line-height: 1.45;
+}
+
+.onboarding-page .ob-note {
+	margin: 0;
+	font-size: 0.74rem;
+	line-height: 1.5;
+	color: var(--ob-text-secondary);
+	background: var(--ob-surface-subtle);
+	border-left: 2px solid var(--ob-accent-border-strong);
+	padding: 0.5rem 0.75rem;
+	border-radius: 0 4px 4px 0;
+}
+
+.onboarding-page .ob-warn,
+.onboarding-page .ob-notice {
+	font-size: 0.74rem;
+	line-height: 1.5;
+	color: var(--ob-text-secondary);
+	background: color-mix(in oklch, var(--ob-caution) 7%, transparent);
+	border-left: 2px solid var(--ob-caution-border);
+	padding: 0.5rem 0.75rem;
+	border-radius: 0 4px 4px 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.4rem;
+}
+
+.onboarding-page .ob-error {
+	margin: 0;
+	font-size: 0.72rem;
+	line-height: 1.45;
+	color: var(--ob-danger);
+	background: var(--ob-danger-bg);
+	border: 1px solid var(--ob-danger-border);
+	border-radius: 6px;
+	padding: 0.55rem 0.75rem;
+}
+
+.onboarding-page .ob-check {
+	width: 1rem;
+	height: 1rem;
+	accent-color: var(--ob-accent);
+	cursor: pointer;
+	flex-shrink: 0;
+	margin: 0;
+}
+
+/* ── Next-up card (returning users) ──────────────────────────────────────── */
+
+.onboarding-page .ob-next {
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-accent-border);
+	border-radius: 8px;
+	padding: 0.9rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+}
+
+.onboarding-page .ob-next-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.onboarding-page .ob-next-info {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.55rem;
+}
+
+.onboarding-page .ob-next-sem {
+	font-size: 0.88rem;
+	font-weight: 600;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-next-meta {
+	font-size: 0.68rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-next-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+/* ── Program groups & cards ──────────────────────────────────────────────── */
+
+.onboarding-page .ob-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+.onboarding-page .ob-group {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+
+.onboarding-page .ob-program-grid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+	gap: 0.6rem;
+}
+
+.onboarding-page .ob-program {
+	width: 100%;
+	height: 100%;
+	min-height: 7.25rem;
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	padding: 0.85rem 0.9rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	text-align: left;
+	color: inherit;
+	cursor: pointer;
+}
+
+.onboarding-page .ob-program.current {
+	border-color: var(--ob-accent-border);
+}
+
+.onboarding-page .ob-program:hover:not(:disabled) {
+	border-color: var(--ob-accent-border-strong);
+	background: color-mix(in oklch, var(--ob-surface), var(--ob-accent) 5%);
+}
+
+.onboarding-page .ob-program-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+}
+
+.onboarding-page .ob-program-badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.onboarding-page .ob-arrow {
+	font-size: 0.78rem;
+	color: var(--ob-text-faint);
+}
+
+.onboarding-page .ob-program:hover:not(:disabled) .ob-arrow {
+	color: var(--ob-accent);
+	transform: translateX(2px);
+}
+
+.onboarding-page .ob-program-name {
+	font-size: 0.8rem;
+	font-weight: 500;
+	color: var(--ob-text-strong);
+	line-height: 1.35;
+}
+
+.onboarding-page .ob-program-meta {
+	margin-top: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	font-size: 0.65rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-program-stats {
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-richness {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	color: var(--ob-text-faint);
+}
+
+.onboarding-page .ob-richness-bar {
+	width: 3rem;
+	height: 3px;
+	background: var(--ob-control);
+	border-radius: 2px;
+	position: relative;
+	overflow: hidden;
+	flex-shrink: 0;
+}
+
+.onboarding-page .ob-richness-bar::after {
+	content: '';
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: calc(var(--ratio, 0) * 100%);
+	background: var(--ob-accent);
+}
+
+/* ── Escape hatches & panels ─────────────────────────────────────────────── */
+
+.onboarding-page .ob-hatches-section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 0.5rem 0 2.5rem;
+	border-top: 1px solid var(--ob-border-subtle);
+}
+
+.onboarding-page .ob-hatches {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.6rem;
+}
+
+.onboarding-page .ob-hatch {
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	padding: 0.85rem 0.9rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	text-align: left;
+	color: inherit;
+	cursor: pointer;
+}
+
+.onboarding-page .ob-hatch:hover:not(:disabled) {
+	border-color: var(--ob-border-hover);
+	background: var(--ob-surface-raised);
+}
+
+.onboarding-page .ob-hatch.open {
+	border-color: var(--ob-accent-border-strong);
+	background: color-mix(in oklch, var(--ob-surface), var(--ob-accent) 4%);
+}
+
+.onboarding-page .ob-hatch-icon {
+	font-size: 0.82rem;
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-hatch-title {
+	font-size: 0.76rem;
+	font-weight: 500;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-hatch-sub {
+	font-size: 0.72rem;
+	color: var(--ob-text-muted);
+	line-height: 1.4;
+}
+
+.onboarding-page .ob-hatch-panel {
+	max-width: 640px;
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	padding: 1rem 1.1rem;
+	box-shadow: var(--ob-shadow);
+}
+
+.onboarding-page .ob-panel-body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+
+.onboarding-page .ob-panel-copy {
+	margin: 0;
+	font-size: 0.75rem;
+	line-height: 1.5;
+	color: var(--ob-text-secondary);
+}
+
+.onboarding-page .ob-dropzone {
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+	padding: 0.75rem;
+	border: 1px dashed var(--ob-border-strong);
+	border-radius: 8px;
+	background: var(--ob-surface-subtle);
+}
+
+.onboarding-page .ob-dropzone.dragging {
+	border-color: var(--ob-accent);
+	background: var(--ob-accent-soft);
+}
+
+.onboarding-page .ob-file-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.onboarding-page .ob-file {
+	flex: 1;
+	min-width: 0;
+	text-align: center;
+	font-size: 0.72rem;
+	background: var(--ob-control);
+	border: 1px solid var(--ob-border);
+	border-radius: 6px;
+	color: var(--ob-text);
+	padding: 0.52rem 0.75rem;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-file:hover {
+	border-color: var(--ob-accent-border);
+	background: var(--ob-accent-soft);
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-file:has(:focus-visible) {
+	outline: 2px solid var(--ob-accent);
+	outline-offset: 2px;
+}
+
+.onboarding-page .ob-preview-box {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding: 0.75rem 0.85rem;
+	background: var(--ob-surface-subtle);
+	border: 1px solid var(--ob-border);
+	border-radius: 6px;
+}
+
+.onboarding-page .ob-preview-title {
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-preview-sub {
+	font-weight: 400;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-preview-meta {
+	font-size: 0.68rem;
+	color: var(--ob-text-muted);
+	line-height: 1.45;
+}
+
+.onboarding-page .ob-format {
+	font-size: 0.7rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-format summary {
+	cursor: pointer;
+	user-select: none;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-format summary:hover {
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-code {
+	margin: 0.5rem 0 0;
+	padding: 0.7rem;
+	background: var(--ob-input);
+	border: 1px solid var(--ob-border-subtle);
+	border-radius: 6px;
+	font-size: 0.65rem;
+	line-height: 1.45;
+	color: var(--ob-text-secondary);
+	overflow-x: auto;
+}
+
+/* ── Step 1: Review ──────────────────────────────────────────────────────── */
+
+.onboarding-page .ob-review {
+	width: 100%;
+	max-width: 760px;
+	margin-inline: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.9rem;
+}
+
+.onboarding-page .ob-back {
+	align-self: flex-start;
+	background: none;
+	border: 0;
+	padding: 0.2rem 0;
+	font-size: 0.72rem;
+	color: var(--ob-text-muted);
+	cursor: pointer;
+}
+
+.onboarding-page .ob-back:hover {
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-review-sub {
+	margin: 0;
+	font-size: 0.8rem;
+	color: var(--ob-text-secondary);
+}
+
+.onboarding-page .ob-review-note {
+	margin: 0;
+	font-size: 0.68rem;
+	color: var(--ob-text-muted);
+}
+
+/* ── Current semester selector ───────────────────────────────────────────── */
+
+.onboarding-page .ob-current {
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	padding: 0.9rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+}
+
+.onboarding-page .ob-current-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.65rem;
+}
+
+.onboarding-page .ob-current-label {
+	font-size: 0.76rem;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-current-row .ob-select {
+	width: auto;
+	min-width: 13rem;
+}
+
+.onboarding-page .ob-segmented {
+	border: 1px solid var(--ob-border);
+	border-radius: 6px;
+	padding: 0.2rem;
+	margin: 0;
+	background: var(--ob-surface-subtle);
+	display: inline-grid;
+	grid-template-columns: auto auto;
+	gap: 0.2rem;
+	align-self: flex-start;
+}
+
+.onboarding-page .ob-seg {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.36rem 0.75rem;
+	border-radius: 4px;
+	border: 1px solid transparent;
+	font-size: 0.7rem;
+	color: var(--ob-text-muted);
+	cursor: pointer;
+	user-select: none;
+}
+
+.onboarding-page .ob-seg:hover {
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-seg.active {
+	background: var(--ob-accent-soft);
+	border-color: var(--ob-accent-border);
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-seg:has(:focus-visible) {
+	outline: 2px solid var(--ob-accent);
+	outline-offset: 2px;
+}
+
+.onboarding-page .ob-current-hint {
+	margin: 0;
+	font-size: 0.72rem;
+	color: var(--ob-text-muted);
+	line-height: 1.45;
+}
+
+/* ── Semester accordions ─────────────────────────────────────────────────── */
+
+.onboarding-page .ob-list-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding-top: 0.25rem;
+}
+
+.onboarding-page .ob-list-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	font-size: 0.68rem;
+	color: var(--ob-text-faint);
+}
+
+.onboarding-page .ob-sem-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.onboarding-page .ob-sem {
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.onboarding-page .ob-sem.active {
+	box-shadow: inset 2px 0 0 var(--ob-accent);
+}
+
+.onboarding-page .ob-sem-head {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	padding: 0 0.75rem;
+}
+
+.onboarding-page .ob-sem-toggle {
+	flex: 1;
+	min-width: 0;
+	background: none;
+	border: 0;
+	padding: 0.72rem 0.15rem;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.65rem;
+	text-align: left;
+	color: inherit;
+	cursor: pointer;
+}
+
+.onboarding-page .ob-sem-toggle:focus-visible {
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+.onboarding-page .ob-sem.off .ob-sem-toggle {
+	opacity: 0.62;
+}
+
+.onboarding-page .ob-sem-main {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: 0;
+}
+
+.onboarding-page .ob-sem-name {
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-sem-label {
+	font-size: 0.74rem;
+	color: var(--ob-text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-sem-stats {
+	margin-left: auto;
+	font-size: 0.66rem;
+	color: var(--ob-text-muted);
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-chev {
+	font-size: 0.75rem;
+	color: var(--ob-text-faint);
+	flex-shrink: 0;
+}
+
+.onboarding-page .ob-chev.open {
+	transform: rotate(180deg);
+}
+
+.onboarding-page .ob-sem-panel {
+	border-top: 1px solid var(--ob-border-subtle);
+	padding: 0.75rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+}
+
+.onboarding-page .ob-sem-label-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 0.65rem;
+	padding-left: 1.55rem;
+}
+
+.onboarding-page .ob-sem-empty {
+	margin: 0;
+	padding-left: 1.55rem;
+	font-size: 0.7rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-course-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.onboarding-page .ob-course {
+	display: grid;
+	grid-template-columns: auto 8px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.45rem 0.75rem 0.45rem 2.4rem;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.onboarding-page .ob-course:hover {
+	background: var(--ob-control-hover);
+}
+
+.onboarding-page .ob-course.off .ob-course-text,
+.onboarding-page .ob-course.off .ob-course-meta {
+	opacity: 0.58;
+}
+
+.onboarding-page .ob-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+
+.onboarding-page .ob-course-text {
+	display: flex;
+	align-items: baseline;
+	gap: 0.55rem;
+	min-width: 0;
+}
+
+.onboarding-page .ob-course-code {
+	font-size: 0.74rem;
+	font-weight: 500;
+	color: var(--ob-text-strong);
+	flex-shrink: 0;
+}
+
+.onboarding-page .ob-course-title {
+	font-size: 0.76rem;
+	color: var(--ob-text-secondary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-course-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.65rem;
+	font-size: 0.66rem;
+	white-space: nowrap;
+}
+
+.onboarding-page .ob-credits {
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-parts {
+	color: var(--ob-text-faint);
+}
+
+.onboarding-page .ob-parts.rich {
+	color: var(--ob-accent);
+}
+
+.onboarding-page .ob-sem-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	padding-left: 2.4rem;
+	font-size: 0.66rem;
+	color: var(--ob-text-faint);
+}
+
+/* ── Sticky selection bar ────────────────────────────────────────────────── */
+
+.onboarding-page .ob-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 20;
+	margin-top: 1rem;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.75rem 1rem;
+	background: var(--ob-header);
+	backdrop-filter: blur(12px);
+	border: 1px solid var(--ob-border);
+	border-bottom: 0;
+	border-radius: 10px 10px 0 0;
+}
+
+.onboarding-page .ob-bar-summary {
+	margin: 0;
+	font-size: 0.7rem;
+	line-height: 1.45;
+	color: var(--ob-text-secondary);
+}
+
+.onboarding-page .ob-bar-empty {
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-bar-active {
+	color: var(--ob-text-strong);
+	font-weight: 600;
+}
+
+.onboarding-page .ob-bar-caution {
+	color: var(--ob-caution);
+}
+
+.onboarding-page .ob-bar-cta {
+	flex-shrink: 0;
+}
+
+/* ── Step 2: Create / Error ──────────────────────────────────────────────── */
+
+.onboarding-page .ob-create {
+	max-width: 640px;
+	width: 100%;
+	margin: 1rem auto 0;
+}
+
+.onboarding-page .ob-create-card {
+	background: var(--ob-surface);
+	border: 1px solid var(--ob-border);
+	border-radius: 8px;
+	padding: 1.25rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+}
+
+.onboarding-page .ob-create-text {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--ob-text-strong);
+}
+
+.onboarding-page .ob-create-safe {
+	margin: 0;
+	font-size: 0.75rem;
+	color: var(--ob-text-muted);
+}
+
+.onboarding-page .ob-create-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem;
+}
+
+.onboarding-page .ob-progress {
+	height: 2px;
+	width: 100%;
+	background: var(--ob-control);
+	border-radius: 2px;
+	position: relative;
+	overflow: hidden;
+}
+
+.onboarding-page .ob-progress::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: var(--ob-accent-soft);
+}
+
+/* ── Motion (prefers-reduced-motion: no-preference only) ─────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+	.onboarding-page .ob-header-action,
+	.onboarding-page .ob-program,
+	.onboarding-page .ob-arrow,
+	.onboarding-page .ob-hatch,
+	.onboarding-page .ob-btn-primary,
+	.onboarding-page .ob-btn-ghost,
+	.onboarding-page .ob-file,
+	.onboarding-page .ob-seg,
+	.onboarding-page .ob-chev,
+	.onboarding-page .ob-course {
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease,
+			transform 0.15s ease,
+			opacity 0.15s ease;
+	}
+
+	.onboarding-page .ob-progress::after {
+		width: 30%;
+		background: var(--ob-accent);
+		animation: ob-slide 1.2s ease-in-out infinite;
+	}
+}
+
+@keyframes ob-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(350%);
+	}
+}
+
+/* ── Breakpoints ─────────────────────────────────────────────────────────── */
+
+@media (max-width: 1023px) {
+	.onboarding-page .ob-main {
+		padding: 1.5rem 1.5rem 0;
+	}
+}
+
+@media (max-width: 820px) {
+	.onboarding-page .ob-hatches {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (max-width: 768px) {
+	.onboarding-page :is(.ob-input, .ob-select, .ob-textarea) {
+		font-size: 16px;
+	}
+}
+
+@media (max-width: 640px) {
+	.onboarding-page .ob-header {
+		padding: 1rem;
+	}
+
+	.onboarding-page .ob-main {
+		padding: 1.25rem 1rem 0;
+	}
+
+	.onboarding-page .ob-step:not([aria-current='step']) .ob-step-label {
+		display: none;
+	}
+
+	.onboarding-page .ob-program-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.onboarding-page .ob-program {
+		min-height: auto;
+	}
+
+	.onboarding-page .ob-current-row {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.onboarding-page .ob-current-row .ob-select {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.onboarding-page .ob-segmented {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		width: 100%;
+	}
+
+	.onboarding-page .ob-sem-toggle {
+		flex-wrap: wrap;
+	}
+
+	.onboarding-page .ob-sem-main {
+		flex: 1 1 auto;
+	}
+
+	.onboarding-page .ob-chev {
+		order: 1;
+		margin-left: auto;
+	}
+
+	.onboarding-page .ob-sem-stats {
+		order: 2;
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.onboarding-page .ob-sem-label-row {
+		grid-template-columns: 1fr;
+		padding-left: 0;
+	}
+
+	.onboarding-page .ob-sem-empty,
+	.onboarding-page .ob-sem-actions {
+		padding-left: 0.75rem;
+	}
+
+	.onboarding-page .ob-course {
+		padding: 0.55rem 0.65rem;
+		min-height: 44px;
+	}
+
+	.onboarding-page .ob-course-text {
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+
+	.onboarding-page .ob-course-meta {
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.15rem;
+	}
+
+	.onboarding-page .ob-bar {
+		margin-inline: -1rem;
+		border-radius: 0;
+		border-inline: 0;
+		flex-direction: column;
+		align-items: stretch;
+		padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+	}
+
+	.onboarding-page .ob-bar-cta {
+		width: 100%;
+		min-height: 44px;
+	}
+}
+
+@media (forced-colors: active) {
+	.onboarding-page :is(button, a, input, select, textarea, summary):focus-visible,
+	.onboarding-page :is(.ob-input, .ob-select, .ob-textarea):focus {
+		outline: 2px solid Highlight;
+		outline-color: Highlight;
+	}
+}
