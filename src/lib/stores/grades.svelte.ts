@@ -1,4 +1,5 @@
 import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
+import type { SemesterBatchRequest, SemesterBatchResponse } from '$lib/onboarding';
 import { getContext, setContext } from 'svelte';
 import {
     computeEffectiveCompPct,
@@ -9,7 +10,7 @@ import {
 import { base } from '$app/paths';
 import { SaveQueue, type SaveState } from '$lib/saveQueue.svelte';
 
-function generateId(): string {
+export function generateId(): string {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
 
     // randomUUID requires HTTPS; getRandomValues also works on local HTTP deployments.
@@ -33,6 +34,13 @@ export {
 export class ApiError extends Error {
     constructor(message: string, readonly status: number) {
         super(message);
+    }
+}
+
+/** Thrown when a write may have committed on the server, but both the response and recovery reload failed */
+export class UnknownOutcomeError extends Error {
+    constructor(readonly causeError: unknown) {
+        super(causeError instanceof Error ? causeError.message : 'could not confirm whether changes were saved');
     }
 }
 
@@ -80,7 +88,7 @@ function acyclicRule(course: Course, id: string, rule: ScaleRule | null): ScaleR
 
 export type GradesSnapshot = { semesters: SemesterMeta[]; courses: Course[] };
 
-class GradesStore {
+export class GradesStore {
     /** Courses of every semester; the single copy that edits mutate */
     allCourses = $state<Course[]>([]);
     semesters = $state<SemesterMeta[]>([]);
@@ -214,20 +222,85 @@ class GradesStore {
         this.#save('semesters:active', '/api/semesters/active', 'POST', { id }, 0);
     }
 
-    /** Create a new active semester, seeding its catalog courses in the same request */
-    async createSemester(label: string, branch: string, semester: string, seed = true): Promise<SemesterMeta> {
+    /** Create semesters from the onboarding wizard in one request. Ids come from the client, so a retry after a lost
+     *  response (or a double submit) is detected by reloading: if every id exists, the earlier attempt committed. */
+    async createSemesterBatch(request: SemesterBatchRequest): Promise<string> {
         await this.#settle();
-        const created = await api<{ semester: SemesterMeta; courses: Course[] }>('/api/semesters', 'POST', {
-            id: generateId(),
-            label,
-            branch,
-            semester,
-            seed
-        });
-        this.semesters = [...this.semesters.map((s) => ({ ...s, isActive: false })), created.semester];
-        this.activeSemesterId = created.semester.id;
-        this.allCourses = [...this.allCourses, ...created.courses];
-        return created.semester;
+        const ids = request.semesters.map((s) => s.id);
+        try {
+            const created = await api<SemesterBatchResponse>('/api/semesters/batch', 'POST', request);
+            const createdIds = new Set(ids);
+            this.semesters = created.semesters;
+            this.allCourses = [...this.allCourses.filter((c) => !createdIds.has(c.semesterId ?? '')), ...created.courses];
+            this.activeSemesterId = created.activeId;
+            return created.activeId;
+        } catch (error) {
+            const unknownOutcome = !(error instanceof ApiError) || error.status === 409 || error.status >= 500;
+            if (unknownOutcome) {
+                let reloaded = true;
+                try {
+                    await this.reload();
+                } catch {
+                    reloaded = false;
+                }
+                if (reloaded) {
+                    if (ids.every((id) => this.semesters.some((s) => s.id === id))) {
+                        const serverActive = this.semesters.find((s) => s.isActive && ids.includes(s.id));
+                        const activeId = serverActive?.id ?? ids[request.activeIndex];
+                        this.activeSemesterId = activeId;
+                        return activeId;
+                    }
+                    if (ids.some((id) => this.semesters.some((s) => s.id === id))) {
+                        throw new ApiError(
+                            'some of these semesters were already created — return to the dashboard to see them',
+                            409
+                        );
+                    }
+                    throw error;
+                }
+                throw new UnknownOutcomeError(error);
+            }
+            throw error;
+        }
+    }
+
+    /** Create a new active semester, seeding its catalog courses in the same request */
+    async createSemester(label: string, branch: string, semester: string, seed = true, id = generateId()): Promise<SemesterMeta> {
+        await this.#settle();
+        try {
+            const created = await api<{ semester: SemesterMeta; courses: Course[] }>('/api/semesters', 'POST', {
+                id,
+                label,
+                branch,
+                semester,
+                seed
+            });
+            this.semesters = [...this.semesters.map((s) => ({ ...s, isActive: false })), created.semester];
+            this.activeSemesterId = created.semester.id;
+            this.allCourses = [...this.allCourses, ...created.courses];
+            return created.semester;
+        } catch (error) {
+            const unknownOutcome = !(error instanceof ApiError) || error.status === 409 || error.status >= 500;
+            if (unknownOutcome) {
+                let reloaded = true;
+                try {
+                    await this.reload();
+                } catch {
+                    reloaded = false;
+                }
+                if (reloaded) {
+                    const existing = this.semesters.find((s) => s.id === id);
+                    if (existing) {
+                        const serverActive = this.semesters.find((s) => s.isActive);
+                        this.activeSemesterId = serverActive?.id ?? id;
+                        return existing;
+                    }
+                    throw error;
+                }
+                throw new UnknownOutcomeError(error);
+            }
+            throw error;
+        }
     }
 
     /** Rename a semester label */
@@ -309,27 +382,24 @@ class GradesStore {
         redirectIfSignedOut(res);
         const data = (await res.json().catch(() => null)) as { semesters?: SemesterMeta[]; error?: string } | null;
         if (!res.ok) throw new ApiError(data?.error ?? `import failed (${res.status})`, res.status);
-        await this.reload();
-        return data?.semesters?.length ?? 0;
-    }
-
-    /** Import a custom curriculum template as new semester(s); never overwrites existing semesters */
-    async importTemplate(
-        template: unknown,
-        options?: { semesterIndices?: number[]; labelOverride?: string; activate?: boolean }
-    ): Promise<SemesterMeta[]> {
-        await this.#settle();
-        const created = await api<{ semesters: SemesterMeta[] }>('/api/templates/import', 'POST', {
-            template,
-            ...(options?.semesterIndices ? { semesterIndices: options.semesterIndices } : {}),
-            ...(options?.labelOverride ? { labelOverride: options.labelOverride } : {}),
-            ...(options?.activate !== undefined ? { activate: options.activate } : {})
-        });
-        await this.reload();
-        if (options?.activate && created.semesters[0]) {
-            this.activeSemesterId = created.semesters[0].id;
+        // The server already committed; if the follow-up reload fails, merge returned semesters so first-run doesn't bounce back to setup.
+        try {
+            await this.reload();
+        } catch {
+            if (data?.semesters?.length) {
+                const existingIds = new Set(this.semesters.map((s) => s.id));
+                const added = data.semesters.filter((s) => !existingIds.has(s.id));
+                if (added.length > 0) {
+                    const hadActive = Boolean(this.activeSemesterId);
+                    this.semesters = [...this.semesters, ...added];
+                    if (!hadActive) {
+                        const active = added.find((s) => s.isActive) ?? added[0];
+                        if (active) this.activeSemesterId = active.id;
+                    }
+                }
+            }
         }
-        return created.semesters;
+        return data?.semesters?.length ?? 0;
     }
 
     getCourse(id: string): Course | undefined {
