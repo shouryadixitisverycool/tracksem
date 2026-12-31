@@ -1,6 +1,6 @@
 // Read-only MCP tools: grades, projections and the change log. All scoped to the token's user.
 import type { Course } from '$lib/types';
-import { BRANCHES, COURSE_CREDITS, getCourses, getSemesters } from '$lib/data/courses';
+import { BRANCHES, COURSE_CREDITS, findTemplate, getBranchInfo, getCourses, getSemesters, hasCatalogSemester } from '$lib/data/courses';
 import { LETTER_CUTOFFS, letterCutoffs } from '$lib/grading';
 import { needCutoffs } from '$lib/curveCutoffs';
 import { STANDARD_CURVE_CUTOFFS } from '$lib/curveGrading';
@@ -277,13 +277,13 @@ export const readTools: Tool[] = [
 		name: 'get_catalog',
 		title: 'Get catalog',
 		description:
-			'Curriculum catalog used when creating a semester. With no arguments: returns { branches: [{ name, semesters }] }. ' +
+			'Curriculum catalog used when creating a semester. With no arguments: returns { branches: [{ name, label, group, note?, semesters }] }. ' +
 			'With both branch and semester (names exactly as returned here): returns the catalog courses for that semester as ' +
-			'{ courses: [{ id, name, fullName, credits, components: [{ name, weight }] }] }. Weights are % of the course, as in the catalog.',
+			'{ branch, semester, note?, courses: [{ id, name, fullName, credits, components: [{ name, weight }] }] }. Weights are % of the course, as in the catalog.',
 		inputSchema: {
 			type: 'object',
 			properties: {
-				branch: { type: 'string', description: 'Branch name, e.g. CSE. Requires semester.' },
+				branch: { type: 'string', description: 'Branch name, e.g. CSE or "M.Tech CSE". Requires semester.' },
 				semester: { type: 'string', description: 'Semester name, e.g. "Semester 1". Requires branch.' },
 			},
 			additionalProperties: false,
@@ -295,24 +295,38 @@ export const readTools: Tool[] = [
 			const semester = args.semester;
 			if (branch === undefined && semester === undefined) {
 				return {
-					branches: BRANCHES.map((name) => ({ name, semesters: getSemesters(name) })),
+					branches: BRANCHES.map((name) => {
+						const info = getBranchInfo(name);
+						return {
+							name,
+							label: info?.label ?? name,
+							group: info?.group ?? 'ug',
+							...(info?.note ? { note: info.note } : {}),
+							semesters: getSemesters(name),
+						};
+					}),
 				};
 			}
 			if (typeof branch !== 'string' || typeof semester !== 'string') {
 				throw new ToolError('Pass both branch and semester, or neither');
 			}
 			if (!BRANCHES.includes(branch)) throw new ToolError('Unknown branch; call get_catalog with no arguments');
-			if (!getSemesters(branch).includes(semester)) throw new ToolError('Unknown semester for this branch');
+			if (!hasCatalogSemester(branch, semester)) throw new ToolError('Unknown semester for this branch');
+			const info = getBranchInfo(branch);
 			return {
 				branch,
 				semester,
-				courses: getCourses(branch, semester).map((course) => ({
-					id: course.id,
-					name: course.name,
-					fullName: course.fullName,
-					credits: COURSE_CREDITS[course.id] ?? course.credits ?? null,
-					components: course.components.map((comp) => ({ name: comp.name, weight: comp.weight })),
-				})),
+				...(info?.note ? { note: info.note } : {}),
+				courses: getCourses(branch, semester).map((course) => {
+					const components = findTemplate(course.id)?.components ?? course.components;
+					return {
+						id: course.id,
+						name: course.name,
+						fullName: course.fullName,
+						credits: COURSE_CREDITS[course.id] ?? course.credits ?? null,
+						components: components.map((comp) => ({ name: comp.name, weight: comp.weight })),
+					};
+				}),
 			};
 		},
 	},

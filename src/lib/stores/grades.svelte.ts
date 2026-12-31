@@ -313,6 +313,25 @@ class GradesStore {
         return data?.semesters?.length ?? 0;
     }
 
+    /** Import a custom curriculum template as new semester(s); never overwrites existing semesters */
+    async importTemplate(
+        template: unknown,
+        options?: { semesterIndices?: number[]; labelOverride?: string; activate?: boolean }
+    ): Promise<SemesterMeta[]> {
+        await this.#settle();
+        const created = await api<{ semesters: SemesterMeta[] }>('/api/templates/import', 'POST', {
+            template,
+            ...(options?.semesterIndices ? { semesterIndices: options.semesterIndices } : {}),
+            ...(options?.labelOverride ? { labelOverride: options.labelOverride } : {}),
+            ...(options?.activate !== undefined ? { activate: options.activate } : {})
+        });
+        await this.reload();
+        if (options?.activate && created.semesters[0]) {
+            this.activeSemesterId = created.semesters[0].id;
+        }
+        return created.semesters;
+    }
+
     getCourse(id: string): Course | undefined {
         return this.courses.find((c) => c.id === id);
     }

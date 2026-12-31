@@ -8,7 +8,7 @@ import {
 	deleteSemester,
 	semesterIdTaken
 } from '$lib/server/db';
-import { getCourses } from '$lib/data/courses';
+import { getCourses, hasCatalogSemester } from '$lib/data/courses';
 import * as v from '$lib/server/validation';
 import type { RequestHandler } from './$types';
 
@@ -29,17 +29,25 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (semesterIdTaken(id)) return v.jsonError(409, 'Semester id already exists');
 
 	const label = v.name(body.label);
-	if (!label.ok || typeof body.branch !== 'string' || !body.branch || typeof body.semester !== 'string' || !body.semester) {
+	const branch = v.name(body.branch);
+	const semester = v.name(body.semester);
+	if (!label.ok || !branch.ok || !semester.ok) {
 		return v.jsonError(400, 'Missing or invalid label, branch or semester');
 	}
 
+	const labelStr = label.value as string;
+	const branchStr = branch.value as string;
+	const semesterStr = semester.value as string;
+
 	if (body.seed === true) {
-		const catalogCourses = getCourses(body.branch, body.semester);
-		if (catalogCourses.length === 0) return v.jsonError(400, 'No catalog courses found for this branch and semester');
-		return json(createSemesterWithCourses(locals.user!.id, id, label.value as string, body.branch, body.semester, catalogCourses));
+		if (!hasCatalogSemester(branchStr, semesterStr)) {
+			return v.jsonError(400, 'Unknown branch or semester in catalog');
+		}
+		const catalogCourses = getCourses(branchStr, semesterStr);
+		return json(createSemesterWithCourses(locals.user!.id, id, labelStr, branchStr, semesterStr, catalogCourses));
 	}
 
-	return json({ semester: createSemester(locals.user!.id, id, label.value as string, body.branch, body.semester), courses: [] });
+	return json({ semester: createSemester(locals.user!.id, id, labelStr, branchStr, semesterStr), courses: [] });
 };
 
 export const PATCH: RequestHandler = async ({ request, locals }) => {

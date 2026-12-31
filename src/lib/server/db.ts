@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { building } from '$app/environment';
+import { CUSTOM_TEMPLATE_ID } from '$lib/curriculumTemplate';
 import { COURSE_CREDITS, DEFAULT_COURSES, catalogIdForName, findTemplate } from '$lib/data/courses';
 import { wouldCreateScaleCycle } from '$lib/gradeMath';
 import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
@@ -1046,6 +1047,9 @@ export function resetCourse(userId: string, courseId: string): Result<Course> {
 		name: string;
 		template_id: string | null;
 	};
+	if (row.template_id === CUSTOM_TEMPLATE_ID) {
+		return failure(400, 'This course was imported from a custom template, so there is nothing to reset to');
+	}
 
 	const templateId = row.template_id ?? catalogIdForName(row.name) ?? null;
 	const template =
@@ -1473,13 +1477,18 @@ export function getExportData(userId: string): ExportData {
 export type ImportSemester = { label: string; branch: string; semester: string; courses: Course[] };
 
 /** Import semesters as new rows with fresh ids; never touches existing data */
-export function importSemesters(userId: string, semesters: ImportSemester[]): SemesterMeta[] {
+export function importSemesters(
+	userId: string,
+	semesters: ImportSemester[],
+	options?: { activateFirst?: boolean }
+): SemesterMeta[] {
 	const db = getDb();
 	const ids = db.transaction(() => {
 		const hadSemesters = getActiveSemesterId(db, userId) !== null;
+		const shouldActivateFirst = !hadSemesters || options?.activateFirst === true;
 		return semesters.map((semester, index) => {
 			const id = crypto.randomUUID();
-			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, !hadSemesters && index === 0);
+			insertSemester(db, userId, id, semester.label, semester.branch, semester.semester, shouldActivateFirst && index === 0);
 			for (const course of semester.courses) createCourse(db, course, course.components, id);
 			return id;
 		});

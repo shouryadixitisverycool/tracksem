@@ -1,6 +1,11 @@
 import type { Component, Course, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem } from '$lib/types';
 import type { ImportSemester } from './db';
-import * as v from './validation';
+import {
+	isCurriculumTemplate,
+	parseCurriculumTemplate,
+	templateToImportSemesters
+} from '../curriculumTemplate.ts';
+import * as v from './validation.ts';
 
 const LIMITS = { semesters: 50, courses: 50, components: 100, subItems: 200, text: 200 };
 
@@ -112,8 +117,14 @@ function parseCourse(value: unknown, where: string): Course {
 	};
 }
 
-/** Validate a tracksem JSON export; returns semesters ready for importSemesters() */
+/** Validate a tracksem JSON export or custom curriculum template; returns semesters ready for importSemesters() */
 export function parseImport(payload: unknown): { ok: true; semesters: ImportSemester[] } | { ok: false; error: string } {
+	if (isCurriculumTemplate(payload)) {
+		const parsed = parseCurriculumTemplate(payload);
+		if (!parsed.ok) return parsed;
+		return { ok: true, semesters: templateToImportSemesters(parsed.template) };
+	}
+
 	try {
 		const root = asObject(payload, 'file');
 		if (root.app !== undefined && root.app !== 'tracksem') throw new ImportError('not a tracksem export');
