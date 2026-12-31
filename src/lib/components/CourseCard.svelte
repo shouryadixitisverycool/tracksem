@@ -24,10 +24,7 @@
     <div class="card-inner" style="--accent: {course.color}">
         <!-- Header -->
         <div class="card-header">
-            <div
-                class="course-tag mono"
-                style="color: {course.color}; border-color: {course.color}40"
-            >
+            <div class="course-tag mono">
                 {course.name}
             </div>
             {#if !course.hideAbsoluteGrade}
@@ -82,8 +79,8 @@
                                 ? barColor
                                 : 'transparent'}; border: 1px solid {pct !==
                             null
-                                ? barColor + '60'
-                                : '#ffffff15'}"
+                                ? `color-mix(in oklch, ${barColor} 45%, transparent)`
+                                : 'var(--border-subtle)'}"
                         ></div>
                     </div>
                     <div class="bar-weight mono">{comp.weight}%</div>
@@ -93,11 +90,11 @@
 
         <!-- Footer -->
         <div class="card-footer">
-            <span class="mono text-xs" style="color: {course.color}60">
+            <span class="graded-count mono text-xs">
                 {proj.filled}/{proj.total} graded
             </span>
             {#if totalWeight !== 100}
-                <span class="mono text-xs" style="color: #fb923c"
+                <span class="mono text-xs" style="color: var(--tone-warn)"
                     >⚠ {totalWeight}% total</span
                 >
             {/if}
@@ -118,11 +115,10 @@
         display: block;
     }
 
-
-
     .card-inner {
-        background: oklch(0.13 0.025 265);
-        border: 1px solid oklch(1 0 0 / 8%);
+        --course-ink: color-mix(in oklab, var(--accent, #6b7280) var(--course-ink-mix), oklch(0.18 0.02 265));
+        background: var(--bg-surface-raised);
+        border: 1px solid var(--border-default);
         border-radius: 10px;
         padding: 1.25rem;
         display: flex;
@@ -151,17 +147,17 @@
             var(--accent, #6b7280) 50%,
             transparent
         );
-        opacity: 0.6;
+        opacity: 0.65;
     }
 
     .course-card:hover .card-inner {
         border-color: color-mix(
             in oklch,
-            var(--accent, #6b7280) 40%,
+            var(--course-ink) 45%,
             transparent
         );
         transform: translateY(-2px);
-        box-shadow: 0 8px 32px oklch(0 0 0 / 30%);
+        box-shadow: var(--shadow-card-hover);
     }
 
     .card-header {
@@ -176,7 +172,9 @@
         font-weight: 700;
         letter-spacing: 0.1em;
         text-transform: uppercase;
-        border: 1px solid;
+        color: var(--course-ink);
+        border: 1px solid color-mix(in oklch, var(--course-ink) 35%, transparent);
+        background: color-mix(in oklch, var(--course-ink) 8%, transparent);
         border-radius: 4px;
         padding: 0.15rem 0.5rem;
         margin-right: auto;
@@ -186,8 +184,8 @@
         width: 36px;
         height: 36px;
         border-radius: 8px;
-        background: color-mix(in oklch, var(--g-color) 15%, transparent);
-        border: 1px solid color-mix(in oklch, var(--g-color) 40%, transparent);
+        background: color-mix(in oklch, var(--g-color) 14%, transparent);
+        border: 1px solid color-mix(in oklch, var(--g-color) 38%, transparent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -218,7 +216,7 @@
 
     .full-name {
         font-size: 0.75rem;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-secondary);
         line-height: 1.3;
     }
 
@@ -237,17 +235,17 @@
 
     .grade-suffix {
         font-size: 0.875rem;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-muted);
     }
 
     .grade-empty {
         font-size: 0.75rem;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-faint);
     }
 
     .coverage-note {
         font-size: 0.6rem;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-faint);
         margin-top: -0.4rem;
     }
 
@@ -266,7 +264,7 @@
 
     .bar-label {
         font-size: 0.65rem;
-        color: oklch(0.55 0.02 265);
+        color: var(--text-muted);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -274,7 +272,7 @@
 
     .bar-track {
         height: 4px;
-        background: oklch(1 0 0 / 6%);
+        background: var(--bg-track);
         border-radius: 2px;
         overflow: hidden;
         position: relative;
@@ -288,7 +286,7 @@
 
     .bar-weight {
         font-size: 0.6rem;
-        color: oklch(0.45 0.02 265);
+        color: var(--text-faint);
         text-align: right;
     }
 
@@ -298,6 +296,10 @@
         align-items: center;
         margin-top: auto;
         padding-top: 0.5rem;
-        border-top: 1px solid oklch(1 0 0 / 6%);
+        border-top: 1px solid var(--border-subtle);
+    }
+
+    .graded-count {
+        color: color-mix(in oklab, var(--course-ink) 75%, var(--text-muted));
     }
 </style>

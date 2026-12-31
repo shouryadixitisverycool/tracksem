@@ -6,6 +6,8 @@ export const loginFailures = new AttemptLimiter(10, 15 * 60 * 1000);
 export const registrations = new AttemptLimiter(20, 60 * 60 * 1000);
 /** Wrong current-password attempts per user */
 export const passwordChanges = new AttemptLimiter(10, 15 * 60 * 1000);
+/** Wrong current-password attempts per user when deleting an account */
+export const accountDeletions = new AttemptLimiter(5, 15 * 60 * 1000);
 /** MCP requests per token or OAuth grant */
 export const agentRequests = new AttemptLimiter(600, 10 * 60 * 1000);
 /** OAuth dynamic client registrations per client address */

@@ -35,18 +35,18 @@
         border: 0;
         border-radius: 3px;
         background: transparent;
-        color: oklch(0.6 0.02 265);
+        color: var(--text-muted);
         cursor: pointer;
         transition: color 0.15s;
     }
     button.hidden {
-        color: oklch(0.45 0.02 265);
+        color: var(--text-faint);
     }
     button:hover {
-        color: oklch(0.9 0.02 265);
+        color: var(--text-strong);
     }
     button:focus-visible {
-        outline: 2px solid oklch(0.7 0.14 250);
+        outline: 2px solid var(--tone-accent);
         outline-offset: 3px;
     }
 </style>

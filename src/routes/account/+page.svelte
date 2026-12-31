@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { base, resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getGrades } from '$lib/stores/grades.svelte';
+	import { theme } from '$lib/stores/theme.svelte';
+	import ThemeSwitcher from '$lib/components/ThemeSwitcher.svelte';
 
 	type Message = { text: string; error: boolean } | null;
 	type Access = 'read' | 'write';
@@ -35,6 +37,15 @@
 	let confirm = $state('');
 	let passwordMessage = $state<Message>(null);
 	let passwordBusy = $state(false);
+
+	// account deletion
+	let deleteConfirmOpen = $state(false);
+	let deletePassword = $state('');
+	let deleteMessage = $state<Message>(null);
+	let deleteBusy = $state(false);
+	let accountDeleted = false;
+	let deleteTriggerEl = $state<HTMLButtonElement | null>(null);
+	let deleteInputEl = $state<HTMLInputElement | null>(null);
 
 	// agent access
 	let copied = $state(false);
@@ -76,6 +87,10 @@
 			throw new Error('network error, try again');
 		}
 		if (!res.ok) {
+			if (res.status === 401) {
+				grades.clearPendingForSignOut();
+				window.location.assign(resolve('/auth'));
+			}
 			const data = (await res.json().catch(() => null)) as { error?: string } | null;
 			throw new Error(data?.error ?? `something went wrong (${res.status})`);
 		}
@@ -109,6 +124,41 @@
 		} finally {
 			passwordBusy = false;
 		}
+	}
+
+	async function openDeleteAccount() {
+		deleteConfirmOpen = true;
+		deleteMessage = null;
+		await tick();
+		deleteInputEl?.focus();
+	}
+
+	async function submitDeleteAccount(event: SubmitEvent) {
+		event.preventDefault();
+		deleteMessage = null;
+		if (!deletePassword) {
+			deleteMessage = { text: 'enter your current password to confirm', error: true };
+			return;
+		}
+		deleteBusy = true;
+		try {
+			await request(resolve('/api/auth/delete'), 'POST', { currentPassword: deletePassword });
+			accountDeleted = true;
+			window.dispatchEvent(new CustomEvent('tracksem:account-deleted'));
+			window.location.assign(resolve('/auth'));
+		} catch (error) {
+			if (accountDeleted) return;
+			deleteMessage = { text: errorText(error), error: true };
+			deleteBusy = false;
+		}
+	}
+
+	async function cancelDeleteAccount() {
+		deleteConfirmOpen = false;
+		deletePassword = '';
+		deleteMessage = null;
+		await tick();
+		deleteTriggerEl?.focus();
 	}
 
 	async function loadTokens() {
@@ -206,6 +256,11 @@
 		loadTokens();
 		loadApps();
 		loadChanges();
+		const onAccountDeleted = () => {
+			accountDeleted = true;
+		};
+		window.addEventListener('tracksem:account-deleted', onAccountDeleted);
+		return () => window.removeEventListener('tracksem:account-deleted', onAccountDeleted);
 	});
 
 	const EXPIRY_LABELS: Record<string, string> = { '30': '30 days', '90': '90 days', '365': '1 year', never: 'never' };
@@ -241,6 +296,11 @@
 	<title>tracksem — account</title>
 </svelte:head>
 
+<svelte:window
+	onkeydown={(event) => {
+		if (event.key === 'Escape' && deleteConfirmOpen && !deleteBusy) cancelDeleteAccount();
+	}}
+/>
 <svelte:document onvisibilitychange={onVisibilityChange} />
 
 <div class="page">
@@ -251,6 +311,18 @@
 			<span>{page.data.user?.rollNumber}</span>
 		</div>
 	</header>
+
+	<section class="card" aria-labelledby="appearance-title">
+		<h2 id="appearance-title" class="title mono">appearance</h2>
+		<p class="hint">
+			{#if theme.preference === 'system'}
+				Following your device theme (currently {theme.resolved}).
+			{:else}
+				Always using {theme.preference} mode on this browser.
+			{/if}
+		</p>
+		<ThemeSwitcher />
+	</section>
 
 	<section class="card" aria-labelledby="agent-access-title">
 		<h2 id="agent-access-title" class="title mono">agent access</h2>
@@ -433,6 +505,57 @@
 			{passwordBusy ? '…' : '> change password'}
 		</button>
 	</form>
+
+	<section class="card danger-card" aria-labelledby="danger-zone-title">
+		<h2 id="danger-zone-title" class="title danger-title mono">danger zone</h2>
+		<p class="hint">
+			Permanently delete your account, all semesters, courses, marks, access tokens, connected apps, and agent history.
+			This cannot be undone — export a backup from the dashboard first if you want a copy.
+		</p>
+
+		{#if !deleteConfirmOpen}
+			<div>
+				<button
+					bind:this={deleteTriggerEl}
+					class="danger small mono"
+					type="button"
+					onclick={openDeleteAccount}
+				>
+					delete account…
+				</button>
+			</div>
+		{:else}
+			<form class="form danger-form" onsubmit={submitDeleteAccount}>
+				<p class="danger-warning mono">
+					Enter your current password to permanently delete {page.data.user?.rollNumber}.
+				</p>
+				<label class="field mono">
+					<span>current password</span>
+					<input
+						bind:this={deleteInputEl}
+						type="password"
+						bind:value={deletePassword}
+						autocomplete="current-password"
+						disabled={deleteBusy}
+						required
+					/>
+				</label>
+
+				{#if deleteMessage}
+					<p class="message mono" class:error={deleteMessage.error} role="alert">{deleteMessage.text}</p>
+				{/if}
+
+				<div class="row">
+					<button class="submit danger mono" type="submit" disabled={deleteBusy || !deletePassword}>
+						{deleteBusy ? 'deleting…' : '> permanently delete account'}
+					</button>
+					<button class="small neutral mono" type="button" disabled={deleteBusy} onclick={cancelDeleteAccount}>
+						cancel
+					</button>
+				</div>
+			</form>
+		{/if}
+	</section>
 </div>
 
 <style>
@@ -443,7 +566,7 @@
 		align-items: center;
 		gap: 1rem;
 		padding: 1.5rem;
-		background: oklch(0.08 0.02 265);
+		background: var(--bg-page);
 	}
 
 	.top {
@@ -456,17 +579,17 @@
 
 	.back {
 		font-size: 0.72rem;
-		color: oklch(0.5 0.02 265);
+		color: var(--text-muted);
 		text-decoration: none;
 	}
 
 	.back:hover {
-		color: #22d3ee;
+		color: var(--tone-accent);
 	}
 
 	.who {
 		font-size: 0.95rem;
-		color: oklch(0.95 0.01 265);
+		color: var(--text-strong);
 		text-align: right;
 	}
 
@@ -474,14 +597,14 @@
 		display: block;
 		margin-top: 2px;
 		font-size: 0.7rem;
-		color: oklch(0.45 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.card {
 		width: 100%;
 		max-width: 640px;
-		background: oklch(0.11 0.02 265);
-		border: 1px solid oklch(1 0 0 / 8%);
+		background: var(--bg-surface);
+		border: 1px solid var(--border-default);
 		border-radius: 12px;
 		padding: 1.5rem;
 		display: flex;
@@ -489,31 +612,46 @@
 		gap: 1rem;
 	}
 
+	.danger-card {
+		border-color: var(--tone-danger-border);
+	}
+
 	.title {
 		margin: 0;
 		font-size: 0.85rem;
 		font-weight: 600;
-		color: oklch(0.92 0.01 265);
+		color: var(--text-primary);
+	}
+
+	.danger-title {
+		color: var(--tone-danger);
+	}
+
+	.danger-warning {
+		margin: 0;
+		font-size: 0.72rem;
+		line-height: 1.5;
+		color: var(--tone-danger);
 	}
 
 	.howto h3 {
 		margin: 0 0 0.25rem;
 		font-size: 0.72rem;
 		font-weight: 600;
-		color: oklch(0.8 0.02 265);
+		color: var(--text-secondary);
 	}
 
 	.hint {
 		margin: 0;
 		font-size: 0.72rem;
 		line-height: 1.5;
-		color: oklch(0.55 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.strong {
 		margin: 0;
 		font-size: 0.72rem;
-		color: #facc15;
+		color: var(--tone-caution);
 	}
 
 	.copy-row,
@@ -521,6 +659,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
+		flex-wrap: wrap;
 	}
 
 	.url,
@@ -528,22 +667,22 @@
 		flex: 1;
 		min-width: 0;
 		padding: 0.55rem 0.7rem;
-		background: oklch(0.08 0.02 265);
-		border: 1px solid oklch(1 0 0 / 10%);
+		background: var(--bg-input);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
 		font-size: 0.72rem;
-		color: #22d3ee;
+		color: var(--tone-accent);
 		overflow-wrap: anywhere;
 	}
 
 	.cmd {
 		margin: 0.4rem 0 0;
 		padding: 0.6rem 0.7rem;
-		background: oklch(0.08 0.02 265);
-		border: 1px solid oklch(1 0 0 / 10%);
+		background: var(--bg-input);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
 		font-size: 0.68rem;
-		color: oklch(0.85 0.02 265);
+		color: var(--text-primary);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -553,9 +692,9 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		padding: 1rem;
-		border: 1px solid #facc1566;
+		border: 1px solid var(--tone-caution-border);
 		border-radius: 8px;
-		background: oklch(0.14 0.04 90 / 40%);
+		background: var(--tone-caution-bg);
 	}
 
 	.list {
@@ -573,7 +712,7 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.65rem 0.75rem;
-		border: 1px solid oklch(1 0 0 / 8%);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
 	}
 
@@ -586,19 +725,19 @@
 
 	.name {
 		font-size: 0.8rem;
-		color: oklch(0.92 0.01 265);
+		color: var(--text-primary);
 		overflow-wrap: anywhere;
 	}
 
 	.meta {
 		font-size: 0.66rem;
-		color: oklch(0.5 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.tag {
 		flex-shrink: 0;
 		font-size: 0.66rem;
-		color: oklch(0.5 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.form {
@@ -606,7 +745,11 @@
 		flex-direction: column;
 		gap: 0.9rem;
 		padding-top: 0.5rem;
-		border-top: 1px solid oklch(1 0 0 / 8%);
+		border-top: 1px solid var(--border-subtle);
+	}
+
+	.danger-form {
+		border-top-color: var(--tone-danger-border);
 	}
 
 	.field {
@@ -614,16 +757,16 @@
 		flex-direction: column;
 		gap: 0.35rem;
 		font-size: 0.7rem;
-		color: oklch(0.55 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.field input,
 	.field select {
 		padding: 0.6rem 0.75rem;
-		background: oklch(0.08 0.02 265);
-		border: 1px solid oklch(1 0 0 / 10%);
+		background: var(--bg-input);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
-		color: oklch(0.92 0.01 265);
+		color: var(--text-primary);
 		font-size: 0.85rem;
 		font-family: inherit;
 	}
@@ -631,26 +774,26 @@
 	.field input:focus,
 	.field select:focus {
 		outline: none;
-		border-color: #22d3ee88;
+		border-color: var(--tone-accent-border-strong);
 	}
 
 	.message {
 		margin: 0;
 		font-size: 0.72rem;
-		color: #4ade80;
+		color: var(--tone-ok);
 	}
 
 	.message.error {
-		color: #f87171;
+		color: var(--tone-danger);
 	}
 
 	.submit,
 	.small {
 		padding: 0.55rem 0.9rem;
-		background: oklch(0.16 0.04 215);
-		border: 1px solid #22d3ee44;
+		background: var(--tone-accent-bg);
+		border: 1px solid var(--tone-accent-border);
 		border-radius: 6px;
-		color: #22d3ee;
+		color: var(--tone-accent);
 		font-size: 0.8rem;
 		cursor: pointer;
 		white-space: nowrap;
@@ -663,8 +806,8 @@
 
 	.submit:hover:not(:disabled),
 	.small:hover:not(:disabled) {
-		background: oklch(0.2 0.05 215);
-		border-color: #22d3ee88;
+		background: var(--tone-accent-bg-hover);
+		border-color: var(--tone-accent-border-strong);
 	}
 
 	.submit:disabled,
@@ -673,15 +816,27 @@
 		cursor: default;
 	}
 
+	.neutral {
+		background: transparent;
+		border-color: var(--border-default);
+		color: var(--text-secondary);
+	}
+
+	.neutral:hover:not(:disabled) {
+		background: var(--bg-control-hover);
+		border-color: var(--border-hover);
+		color: var(--text-primary);
+	}
+
 	.danger {
-		background: oklch(0.14 0.03 25);
-		border-color: #f8717144;
-		color: #f87171;
+		background: var(--tone-danger-bg);
+		border-color: var(--tone-danger-border);
+		color: var(--tone-danger);
 	}
 
 	.danger:hover:not(:disabled) {
-		background: oklch(0.18 0.05 25);
-		border-color: #f8717188;
+		background: var(--tone-danger-bg-hover);
+		border-color: var(--tone-danger-border-strong);
 	}
 
 	.mono {

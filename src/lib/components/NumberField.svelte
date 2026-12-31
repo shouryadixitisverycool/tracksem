@@ -130,14 +130,14 @@
         display: inline-flex;
     }
     .invalid {
-        border-color: #f87171 !important;
-        color: #fca5a5 !important;
+        border-color: var(--tone-danger) !important;
+        color: var(--tone-danger-soft) !important;
     }
     .tone-error {
-        border-color: #f8717190 !important;
+        border-color: var(--tone-danger-border-strong) !important;
     }
     .tone-warning {
-        border-color: #fbbf2490 !important;
+        border-color: var(--tone-caution-border) !important;
     }
     .num-error {
         position: absolute;
@@ -146,9 +146,9 @@
         z-index: 30;
         white-space: nowrap;
         font-size: 0.6rem;
-        color: #f87171;
-        background: oklch(0.1 0.02 265);
-        border: 1px solid #f8717140;
+        color: var(--tone-danger);
+        background: var(--bg-popover);
+        border: 1px solid var(--tone-danger-border);
         border-radius: 4px;
         padding: 0.1rem 0.35rem;
         pointer-events: none;

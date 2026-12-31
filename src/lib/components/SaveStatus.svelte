@@ -33,25 +33,25 @@
         white-space: nowrap;
     }
     .saved {
-        color: oklch(0.42 0.02 265);
+        color: var(--text-faint);
     }
     .saving {
-        color: #22d3ee;
+        color: var(--tone-accent);
     }
     .failed {
-        color: #f87171;
+        color: var(--tone-danger);
         cursor: help;
     }
     .save-action {
         background: none;
-        border: 1px solid #f8717140;
+        border: 1px solid var(--tone-danger-border);
         border-radius: 4px;
-        color: #fca5a5;
+        color: var(--tone-danger-soft);
         font: inherit;
         padding: 0.1rem 0.4rem;
         cursor: pointer;
     }
     .save-action:hover {
-        background: #f8717115;
+        background: var(--tone-danger-bg);
     }
 </style>

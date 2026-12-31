@@ -485,18 +485,18 @@ export function percentileToGrade(percentile: number, cutoffs: readonly CurveCut
 // ── Color for curved letter grades ───────────────────────────────────────────
 
 const CURVED_GRADE_COLORS: Record<CurvedLetter, string> = {
-    'A':  '#4ade80',
-    'A-': '#86efac',
-    'B':  '#60a5fa',
-    'B-': '#93c5fd',
-    'C':  '#fbbf24',
-    'C-': '#fcd34d',
-    'D':  '#fb923c',
-    'F':  '#f87171',
+    'A':  'var(--grade-a)',
+    'A-': 'var(--grade-a-minus)',
+    'B':  'var(--grade-b)',
+    'B-': 'var(--grade-b-minus)',
+    'C':  'var(--grade-c)',
+    'C-': 'var(--grade-c-minus)',
+    'D':  'var(--grade-d)',
+    'F':  'var(--grade-f)',
 };
 
 export function getCurvedGradeColor(letter: CurvedLetter): string {
-    return CURVED_GRADE_COLORS[letter] ?? '#6b7280';
+    return CURVED_GRADE_COLORS[letter] ?? 'var(--grade-none)';
 }
 
 // ── Predictions ──────────────────────────────────────────────────────────────

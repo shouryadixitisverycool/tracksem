@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base, resolve } from '$app/paths';
+	import ThemeSwitcher from '$lib/components/ThemeSwitcher.svelte';
 	import type { PageData } from './$types';
 
 	let { data: pageData }: { data: PageData } = $props();
@@ -53,6 +54,10 @@
 </svelte:head>
 
 <div class="page">
+	<div class="theme-corner">
+		<ThemeSwitcher compact />
+	</div>
+
 	<form class="card" onsubmit={submit}>
 		<div class="brand">
 			<div class="brand-icon mono">&gt;_</div>
@@ -117,19 +122,26 @@
 
 <style>
 	.page {
+		position: relative;
 		min-height: 100vh;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: 1.5rem;
-		background: oklch(0.08 0.02 265);
+		background: var(--bg-page);
+	}
+
+	.theme-corner {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
 	}
 
 	.card {
 		width: 100%;
 		max-width: 400px;
-		background: oklch(0.11 0.02 265);
-		border: 1px solid oklch(1 0 0 / 8%);
+		background: var(--bg-surface);
+		border: 1px solid var(--border-default);
 		border-radius: 12px;
 		padding: 2rem;
 		display: flex;
@@ -145,44 +157,45 @@
 
 	.brand-icon {
 		font-size: 1.5rem;
-		color: #22d3ee;
+		color: var(--tone-accent);
 		line-height: 1;
 	}
 
 	.brand-title {
 		font-size: 1.1rem;
 		font-weight: 700;
-		color: oklch(0.95 0.01 265);
+		color: var(--text-strong);
 		letter-spacing: -0.02em;
 	}
 
 	.brand-sub {
 		font-size: 0.7rem;
-		color: oklch(0.45 0.02 265);
+		color: var(--text-muted);
 		margin-top: 2px;
 	}
 
 	.tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		border: 1px solid oklch(1 0 0 / 8%);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
 		overflow: hidden;
+		background: var(--bg-input);
 	}
 
 	.tabs button {
 		padding: 0.5rem;
 		background: none;
 		border: none;
-		color: oklch(0.5 0.02 265);
+		color: var(--text-muted);
 		font-size: 0.75rem;
 		font-family: inherit;
 		cursor: pointer;
 	}
 
 	.tabs button.active {
-		background: oklch(0.16 0.04 215);
-		color: #22d3ee;
+		background: var(--tone-accent-bg);
+		color: var(--tone-accent);
 	}
 
 	.field {
@@ -190,44 +203,44 @@
 		flex-direction: column;
 		gap: 0.35rem;
 		font-size: 0.7rem;
-		color: oklch(0.55 0.02 265);
+		color: var(--text-muted);
 	}
 
 	.field input {
 		padding: 0.6rem 0.75rem;
-		background: oklch(0.08 0.02 265);
-		border: 1px solid oklch(1 0 0 / 10%);
+		background: var(--bg-input);
+		border: 1px solid var(--border-default);
 		border-radius: 6px;
-		color: oklch(0.92 0.01 265);
+		color: var(--text-primary);
 		font-size: 0.85rem;
 		font-family: inherit;
 	}
 
 	.field input:focus {
 		outline: none;
-		border-color: #22d3ee88;
+		border-color: var(--tone-accent-border-strong);
 	}
 
 	.error {
 		margin: 0;
 		font-size: 0.72rem;
-		color: #f87171;
+		color: var(--tone-danger);
 	}
 
 	.submit {
 		padding: 0.7rem 1rem;
-		background: oklch(0.16 0.04 215);
-		border: 1px solid #22d3ee44;
+		background: var(--tone-accent-bg);
+		border: 1px solid var(--tone-accent-border);
 		border-radius: 6px;
-		color: #22d3ee;
+		color: var(--tone-accent);
 		font-size: 0.85rem;
 		cursor: pointer;
 		transition: all 0.15s ease;
 	}
 
 	.submit:hover:not(:disabled) {
-		background: oklch(0.2 0.05 215);
-		border-color: #22d3ee88;
+		background: var(--tone-accent-bg-hover);
+		border-color: var(--tone-accent-border-strong);
 	}
 
 	.submit:disabled {
