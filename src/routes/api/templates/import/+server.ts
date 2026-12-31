@@ -15,7 +15,7 @@ const WRAPPER_HEADROOM_BYTES = 4096;
 export const POST: RequestHandler = async ({ request, locals }) => {
 	const raw = await request.text();
 	if (Buffer.byteLength(raw, 'utf8') > TEMPLATE_LIMITS.maxBytes + WRAPPER_HEADROOM_BYTES) {
-		return jsonError(413, 'Template file is too large (max 1 MB)');
+		return jsonError(413, 'Template file is too large (max 500 KB)');
 	}
 
 	let payload: unknown;

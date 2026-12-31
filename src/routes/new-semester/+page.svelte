@@ -99,7 +99,7 @@
         if (bytes > TEMPLATE_LIMITS.maxBytes) {
             templateRawJson = null;
             parsedTemplate = null;
-            templateParseError = "template file is too large (max 1 MB)";
+            templateParseError = "template file is too large (max 500 KB)";
             return;
         }
 
@@ -139,7 +139,7 @@
             parsedTemplate = null;
             templateFileName = file.name;
             templateImportError = null;
-            templateParseError = "template file is too large (max 1 MB)";
+            templateParseError = "template file is too large (max 500 KB)";
             return;
         }
         parseTemplateInput(await file.text(), file.name);
@@ -173,7 +173,7 @@
             const semesterIndices = isSingle ? [Number(selectedTemplateSem)] : undefined;
             const labelOverride =
                 isSingle && templateLabel.trim()
-                    ? templateLabel.trim().slice(0, TEMPLATE_LIMITS.maxNameLength)
+                    ? templateLabel.trim().slice(0, 100)
                     : undefined;
             await grades.importTemplate(templateRawJson, {
                 semesterIndices,

@@ -13,6 +13,7 @@ import {
 	getSemesters,
 	hasCatalogSemester
 } from './courses.ts';
+import { CUSTOM_TEMPLATE_ID } from '../curriculumTemplate.ts';
 
 const catalog = Object.values(SEM_DATA).flatMap((branch) => Object.values(branch).flat());
 const catalogIds = new Set(catalog.map((course) => course.id));
@@ -20,6 +21,8 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,255}$/;
 const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
 test('every DEFAULT_COURSES template id exists in SEM_DATA', () => {
+	assert.equal(catalogIds.has(CUSTOM_TEMPLATE_ID), false, 'CUSTOM_TEMPLATE_ID must not collide with any catalog id');
+	assert.equal(findTemplate(CUSTOM_TEMPLATE_ID), undefined);
 	for (const template of DEFAULT_COURSES) {
 		assert.ok(catalogIds.has(template.id), `${template.id} (${template.name}) is not in SEM_DATA`);
 		assert.equal(findTemplate(template.id)?.id, template.id);

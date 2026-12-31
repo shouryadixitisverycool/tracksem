@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { building } from '$app/environment';
+import { CUSTOM_TEMPLATE_ID } from '$lib/curriculumTemplate';
 import { COURSE_CREDITS, DEFAULT_COURSES, catalogIdForName, findTemplate } from '$lib/data/courses';
 import { wouldCreateScaleCycle } from '$lib/gradeMath';
 import type { Course, Component, GradingProfile, MarkCutoffs, PastGrades, ScaleRule, SubItem, SemesterMeta } from '$lib/types';
@@ -1046,6 +1047,9 @@ export function resetCourse(userId: string, courseId: string): Result<Course> {
 		name: string;
 		template_id: string | null;
 	};
+	if (row.template_id === CUSTOM_TEMPLATE_ID) {
+		return failure(400, 'This course was imported from a custom template, so there is nothing to reset to');
+	}
 
 	const templateId = row.template_id ?? catalogIdForName(row.name) ?? null;
 	const template =

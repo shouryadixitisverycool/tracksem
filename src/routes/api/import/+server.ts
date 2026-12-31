@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	if (isCurriculumTemplate(payload) && bytes > TEMPLATE_LIMITS.maxBytes) {
-		return jsonError(413, 'Template file is too large (max 1 MB)');
+		return jsonError(413, 'Template file is too large (max 500 KB)');
 	}
 
 	const parsed = parseImport(payload);

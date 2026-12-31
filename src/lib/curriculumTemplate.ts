@@ -1,14 +1,17 @@
 import type { Component, Course, SemesterMeta, SubItem } from './types';
 import { COURSE_PALETTE } from './data/courses.ts';
 
+export const CUSTOM_TEMPLATE_ID = 'custom';
+
 export const TEMPLATE_LIMITS = {
-	maxBytes: 1 * 1024 * 1024,
+	// Stays under @sveltejs/adapter-node's default 512 KiB BODY_SIZE_LIMIT even with JSON wrapper headroom.
+	maxBytes: 500 * 1024,
 	maxSemesters: 50,
 	maxCoursesPerSemester: 50,
-	maxTotalCourses: 200,
-	maxComponentsPerCourse: 50,
-	maxSubItemsPerComponent: 100,
-	maxNameLength: 100,
+	maxTotalCourses: 500,
+	maxComponentsPerCourse: 100,
+	maxSubItemsPerComponent: 200,
+	maxNameLength: 200,
 	maxNoteLength: 300
 } as const;
 
@@ -24,6 +27,7 @@ export type TemplateComponent = {
 	weight: number;
 	maxScore: number;
 	bestOf?: number;
+	statsMode?: 'global' | 'per-sub';
 	subItems?: TemplateSubItem[];
 };
 
@@ -174,6 +178,14 @@ function parseTemplateComponent(value: unknown, where: string): TemplateComponen
 		bestOf = raw.bestOf as number;
 	}
 
+	let statsMode: 'global' | 'per-sub' | undefined;
+	if (raw.statsMode !== undefined && raw.statsMode !== null) {
+		if (raw.statsMode !== 'global' && raw.statsMode !== 'per-sub') {
+			throw new TemplateError(`${where}.statsMode must be 'global' or 'per-sub'`);
+		}
+		statsMode = raw.statsMode;
+	}
+
 	let subItems: TemplateSubItem[] | undefined;
 	if (raw.subItems !== undefined && raw.subItems !== null) {
 		if (!Array.isArray(raw.subItems)) throw new TemplateError(`${where}.subItems must be a list`);
@@ -190,6 +202,7 @@ function parseTemplateComponent(value: unknown, where: string): TemplateComponen
 		weight,
 		maxScore,
 		...(bestOf !== undefined ? { bestOf } : {}),
+		...(statsMode === 'per-sub' ? { statsMode } : {}),
 		...(subItems ? { subItems } : {})
 	};
 }
@@ -230,9 +243,7 @@ function parseTemplateCourse(value: unknown, where: string, index: number): Temp
 		if (raw.components.length > TEMPLATE_LIMITS.maxComponentsPerCourse) {
 			throw new TemplateError(`${where}.components has more than ${TEMPLATE_LIMITS.maxComponentsPerCourse} entries`);
 		}
-		if (raw.components.length > 0) {
-			components = raw.components.map((comp, idx) => parseTemplateComponent(comp, `${where}.components[${idx}]`));
-		}
+		components = raw.components.map((comp, idx) => parseTemplateComponent(comp, `${where}.components[${idx}]`));
 	}
 
 	return {
@@ -240,7 +251,7 @@ function parseTemplateCourse(value: unknown, where: string, index: number): Temp
 		name: title,
 		credits,
 		color,
-		...(components ? { components } : {})
+		...(components !== undefined ? { components } : {})
 	};
 }
 
@@ -399,7 +410,7 @@ export function defaultTemplateComponents(): Component[] {
 }
 
 function materializeComponents(components: TemplateComponent[] | undefined): Component[] {
-	if (!components || components.length === 0) return defaultTemplateComponents();
+	if (components === undefined) return defaultTemplateComponents();
 	return components.map((comp, compIdx) => {
 		const subItems: SubItem[] | undefined = comp.subItems?.map((sub, subIdx) => ({
 			id: `comp-${compIdx}-sub-${subIdx}`,
@@ -414,7 +425,7 @@ function materializeComponents(components: TemplateComponent[] | undefined): Com
 			maxScore: comp.maxScore,
 			score: null,
 			bestOf: comp.bestOf,
-			statsMode: 'global',
+			statsMode: comp.statsMode ?? 'global',
 			...(subItems && subItems.length > 0 ? { subItems } : {})
 		};
 	});
@@ -436,7 +447,7 @@ export function templateToImportSemesters(
 			fullName: course.name,
 			color: course.color,
 			credits: course.credits,
-			templateId: null,
+			templateId: CUSTOM_TEMPLATE_ID,
 			components: materializeComponents(course.components)
 		}));
 		return {
@@ -452,6 +463,9 @@ type ExportableSemester = Pick<SemesterMeta, 'label' | 'branch' | 'semester'> & 
 	courses: Course[];
 };
 
+const clampExportText = (value: string, fallback: string): string =>
+	value.trim().slice(0, TEMPLATE_LIMITS.maxNameLength) || fallback;
+
 /** Build a shareable, structure-only curriculum template JSON (strips all personal scores, grades, and class stats) */
 export function buildCurriculumTemplateExport(
 	semesters: ExportableSemester[],
@@ -462,34 +476,35 @@ export function buildCurriculumTemplateExport(
 		app: 'tracksem',
 		kind: 'template',
 		version: 1,
-		name,
+		name: clampExportText(name, 'Custom Curriculum Template'),
 		exportedAt,
-		semesters: semesters.map((sem) => ({
-			name: sem.semester,
-			label: sem.label,
-			branch: sem.branch,
+		semesters: semesters.map((sem, semIdx) => ({
+			name: clampExportText(sem.semester, `Semester ${semIdx + 1}`),
+			label: clampExportText(sem.label, `Semester ${semIdx + 1}`),
+			branch: clampExportText(sem.branch, 'custom'),
 			courses: sem.courses.map((course) => {
 				const components: TemplateComponent[] = course.components.map((comp) => {
 					const subItems: TemplateSubItem[] | undefined = comp.subItems?.length
 						? comp.subItems.map((sub) => ({
-								name: sub.name,
+								name: clampExportText(sub.name, 'Sub-item'),
 								maxScore: sub.maxScore
 							}))
 						: undefined;
 					return {
-						name: comp.name,
+						name: clampExportText(comp.name, 'Component'),
 						weight: comp.weight,
 						maxScore: comp.maxScore,
 						...(comp.bestOf !== undefined ? { bestOf: comp.bestOf } : {}),
+						...(comp.statsMode === 'per-sub' ? { statsMode: 'per-sub' as const } : {}),
 						...(subItems ? { subItems } : {})
 					};
 				});
 				return {
-					code: course.name,
-					name: course.fullName,
+					code: clampExportText(course.name, 'Course'),
+					name: clampExportText(course.fullName, clampExportText(course.name, 'Course')),
 					credits: course.credits ?? null,
 					color: course.color,
-					...(components.length > 0 ? { components } : {})
+					components
 				};
 			})
 		}))

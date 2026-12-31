@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	CUSTOM_TEMPLATE_ID,
 	TEMPLATE_LIMITS,
 	buildCurriculumTemplateExport,
 	isCurriculumTemplate,
@@ -61,7 +62,7 @@ test('parses GradeVault template format with codes, empty codes, and empty semes
 		materialized[0].courses[0].components.map((c) => c.name),
 		['Quiz', 'Midsem', 'Endsem']
 	);
-	assert.equal(materialized[0].courses[0].templateId, null);
+	assert.equal(materialized[0].courses[0].templateId, CUSTOM_TEMPLATE_ID);
 });
 
 test('parses tracksem template format with custom colors, components, bestOf, and subItems', () => {
@@ -86,6 +87,7 @@ test('parses tracksem template format with custom colors, components, bestOf, an
 								weight: 20,
 								maxScore: 50,
 								bestOf: 2,
+								statsMode: 'per-sub',
 								subItems: [
 									{ name: 'Quiz 1', maxScore: 25 },
 									{ name: 'Quiz 2', maxScore: 25 },
@@ -120,6 +122,7 @@ test('parses tracksem template format with custom colors, components, bestOf, an
 	assert.equal(cs101.credits, 6);
 	assert.equal(cs101.components.length, 3);
 	assert.equal(cs101.components[0].bestOf, 2);
+	assert.equal(cs101.components[0].statsMode, 'per-sub');
 	assert.equal(cs101.components[0].subItems?.length, 3);
 	assert.equal(cs101.components[0].score, null);
 	assert.equal(cs101.components[0].subItems?.[0].score, null);
@@ -165,6 +168,7 @@ test('export template strips personal scores, official grades, class stats, and 
 								maxScore: 300,
 								score: 280,
 								bestOf: 8,
+								statsMode: 'per-sub',
 								classAvg: 210,
 								classStdDev: 30,
 								scale: { from: 'course', mode: 'absolute', combine: 'weight' },
@@ -197,7 +201,39 @@ test('export template strips personal scores, official grades, class stats, and 
 	assert.equal(reimported[0].courses[0].components[0].weight, 20);
 	assert.equal(reimported[0].courses[0].components[0].score, null);
 	assert.equal(reimported[0].courses[0].components[0].bestOf, 8);
+	assert.equal(reimported[0].courses[0].components[0].statsMode, 'per-sub');
 	assert.equal(reimported[0].courses[0].components[0].subItems?.[0].score, null);
+});
+
+test('exported templates with 60 components, empty-component courses, and long backup-imported labels round-trip cleanly', () => {
+	const longLabel = `${'A'.repeat(95)} (imported)`;
+	const manyComponents = Array.from({ length: 60 }, (_, i) => ({
+		id: `c-${i}`,
+		name: `Part ${i + 1}`,
+		weight: 1,
+		maxScore: 100,
+		score: null
+	}));
+
+	const exported = buildCurriculumTemplateExport([
+		{
+			label: longLabel,
+			branch: 'CSE',
+			semester: 'Semester 1',
+			courses: [
+				{ id: 'c1', name: 'CS1.201', fullName: 'Custom DSA', color: '#22d3ee', credits: 4, components: manyComponents },
+				{ id: 'c2', name: 'EMPTY', fullName: 'No Components Yet', color: '#a78bfa', credits: 2, components: [] }
+			]
+		}
+	]);
+
+	const validated = validateTemplateImportRequest(exported);
+	assert.equal(validated.ok, true);
+	assert.equal(validated.value.semesters[0].label, longLabel);
+	assert.equal(validated.value.semesters[0].courses[0].components.length, 60);
+	assert.equal(validated.value.semesters[0].courses[0].templateId, CUSTOM_TEMPLATE_ID);
+	// Explicit empty components array stays empty instead of gaining default Quiz/Midsem/Endsem
+	assert.deepEqual(validated.value.semesters[0].courses[1].components, []);
 });
 
 test('isCurriculumTemplate and parseImport distinguish full tracksem backups from templates', () => {
@@ -318,15 +354,15 @@ test('rejects invalid template payloads, types, bounds, and caps', () => {
 		[
 			'too many total courses across semesters',
 			{
-				semesters: Array.from({ length: 5 }, (_, s) => ({
+				semesters: Array.from({ length: 11 }, (_, s) => ({
 					name: `Sem ${s + 1}`,
-					courses: Array.from({ length: 41 }, (_, c) => ({ course_name: `C${s}-${c}` }))
+					courses: Array.from({ length: 46 }, (_, c) => ({ course_name: `C${s}-${c}` }))
 				}))
 			}
 		],
 		['semester without name', { semesters: [{ courses: [] }] }],
 		['course without name or code', { semesters: [{ name: 'S1', courses: [{ course_code: '', course_name: '   ' }] }] }],
-		['course name too long', { semesters: [{ name: 'S1', courses: [{ course_name: 'x'.repeat(101) }] }] }],
+		['course name too long', { semesters: [{ name: 'S1', courses: [{ course_name: 'x'.repeat(TEMPLATE_LIMITS.maxNameLength + 1) }] }] }],
 		['negative credits', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: -1 }] }] }],
 		['credits > 40', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: 41 }] }] }],
 		['non-numeric credits', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: '4' }] }] }],
