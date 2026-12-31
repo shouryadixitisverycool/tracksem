@@ -116,7 +116,7 @@
     }
 
     .card-inner {
-        --course-ink: color-mix(in oklch, var(--accent, #6b7280) var(--course-ink-mix), oklch(0.18 0.02 265));
+        --course-ink: color-mix(in oklab, var(--accent, #6b7280) var(--course-ink-mix), oklch(0.18 0.02 265));
         background: var(--bg-surface-raised);
         border: 1px solid var(--border-default);
         border-radius: 10px;
@@ -300,6 +300,6 @@
     }
 
     .graded-count {
-        color: color-mix(in oklch, var(--course-ink) 75%, var(--text-muted));
+        color: color-mix(in oklab, var(--course-ink) 75%, var(--text-muted));
     }
 </style>
