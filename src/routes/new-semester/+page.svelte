@@ -436,7 +436,13 @@
                                                 <span class="onboard-credits mono">{c.credits} cr</span>
                                             {/if}
                                             <span class="onboard-comp-count mono">
-                                                {c.components?.length ? `${c.components.length} parts` : "defaults"}
+                                                {#if c.components === undefined}
+                                                    defaults
+                                                {:else if c.components.length === 0}
+                                                    0 parts
+                                                {:else}
+                                                    {c.components.length} parts
+                                                {/if}
                                             </span>
                                         </div>
                                     {/each}

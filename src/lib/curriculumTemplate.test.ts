@@ -236,6 +236,42 @@ test('exported templates with 60 components, empty-component courses, and long b
 	assert.deepEqual(validated.value.semesters[0].courses[1].components, []);
 });
 
+test('template-imported semesters always remain valid for full tracksem backup restore', () => {
+	const longTitle = `Advanced Topics in Distributed Consensus and Fault-Tolerant Replicated State Machines (${'X'.repeat(55)})`;
+	assert.ok(longTitle.length > 100 && longTitle.length <= TEMPLATE_LIMITS.maxTextLength);
+
+	const template = {
+		template_name: 'Long Programme Name',
+		semesters: [
+			{
+				name: `${'Semester '.repeat(12)}1`,
+				courses: [{ course_code: '', course_name: longTitle, credits: 4 }]
+			}
+		]
+	};
+
+	const imported = validateTemplateImportRequest(template);
+	assert.equal(imported.ok, true);
+	assert.equal(imported.value.semesters[0].courses[0].name.length, TEMPLATE_LIMITS.maxNameLength);
+	assert.equal(imported.value.semesters[0].courses[0].fullName, longTitle);
+
+	// Full backup built from the imported semester must restore cleanly through parseImport
+	const backupPayload = {
+		app: 'tracksem',
+		version: 1,
+		exportedAt: '2026-05-01T00:00:00.000Z',
+		semesters: imported.value.semesters.map((sem, idx) => ({
+			id: `sem-${idx}`,
+			...sem,
+			isActive: idx === 0
+		}))
+	};
+	const restored = parseImport(backupPayload);
+	assert.equal(restored.ok, true);
+	assert.equal(restored.semesters[0].courses[0].templateId, CUSTOM_TEMPLATE_ID);
+	assert.equal(restored.semesters[0].courses[0].fullName, longTitle);
+});
+
 test('isCurriculumTemplate and parseImport distinguish full tracksem backups from templates', () => {
 	const fullBackup = {
 		app: 'tracksem',
@@ -362,7 +398,20 @@ test('rejects invalid template payloads, types, bounds, and caps', () => {
 		],
 		['semester without name', { semesters: [{ courses: [] }] }],
 		['course without name or code', { semesters: [{ name: 'S1', courses: [{ course_code: '', course_name: '   ' }] }] }],
-		['course name too long', { semesters: [{ name: 'S1', courses: [{ course_name: 'x'.repeat(TEMPLATE_LIMITS.maxNameLength + 1) }] }] }],
+		['course title too long', { semesters: [{ name: 'S1', courses: [{ course_name: 'x'.repeat(TEMPLATE_LIMITS.maxTextLength + 1) }] }] }],
+		['course code > 100 chars', { semesters: [{ name: 'S1', courses: [{ course_code: 'x'.repeat(101), course_name: 'CS' }] }] }],
+		['component name > 100 chars', { semesters: [{ name: 'S1', courses: [{ name: 'CS', components: [{ name: 'x'.repeat(101), weight: 10 }] }] }] }],
+		[
+			'sub-item name > 100 chars',
+			{
+				semesters: [
+					{
+						name: 'S1',
+						courses: [{ name: 'CS', components: [{ name: 'Quiz', weight: 10, subItems: [{ name: 'x'.repeat(101) }] }] }]
+					}
+				]
+			}
+		],
 		['negative credits', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: -1 }] }] }],
 		['credits > 40', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: 41 }] }] }],
 		['non-numeric credits', { semesters: [{ name: 'S1', courses: [{ course_name: 'CS', credits: '4' }] }] }],

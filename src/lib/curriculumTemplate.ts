@@ -11,7 +11,10 @@ export const TEMPLATE_LIMITS = {
 	maxTotalCourses: 500,
 	maxComponentsPerCourse: 100,
 	maxSubItemsPerComponent: 200,
-	maxNameLength: 200,
+	/** Matches validation.ts MAX_NAME_LENGTH for course codes, component names, and sub-item names */
+	maxNameLength: 100,
+	/** Matches importData.ts LIMITS.text for semester names/labels, branches, and full course titles */
+	maxTextLength: 200,
 	maxNoteLength: 300
 } as const;
 
@@ -210,12 +213,13 @@ function parseTemplateComponent(value: unknown, where: string): TemplateComponen
 function parseTemplateCourse(value: unknown, where: string, index: number): TemplateCourse {
 	const raw = asObject(value, where);
 
-	// Validate string types for all accepted naming fields (GradeVault + tracksem)
+	// Validate string types and lengths for all accepted naming fields (GradeVault + tracksem)
 	const codeField = optionalText(raw.code, `${where}.code`, TEMPLATE_LIMITS.maxNameLength);
 	const gvCodeField = optionalText(raw.course_code, `${where}.course_code`, TEMPLATE_LIMITS.maxNameLength);
-	const fullNameField = optionalText(raw.fullName, `${where}.fullName`, TEMPLATE_LIMITS.maxNameLength);
-	const gvNameField = optionalText(raw.course_name, `${where}.course_name`, TEMPLATE_LIMITS.maxNameLength);
-	const nameField = optionalText(raw.name, `${where}.name`, TEMPLATE_LIMITS.maxNameLength);
+	const fullNameField = optionalText(raw.fullName, `${where}.fullName`, TEMPLATE_LIMITS.maxTextLength);
+	const gvNameField = optionalText(raw.course_name, `${where}.course_name`, TEMPLATE_LIMITS.maxTextLength);
+	const nameMaxLen = fullNameField !== null ? TEMPLATE_LIMITS.maxNameLength : TEMPLATE_LIMITS.maxTextLength;
+	const nameField = optionalText(raw.name, `${where}.name`, nameMaxLen);
 
 	const explicitCode = codeField ?? gvCodeField;
 	const explicitTitle = fullNameField ?? gvNameField;
@@ -225,12 +229,15 @@ function parseTemplateCourse(value: unknown, where: string, index: number): Temp
 	if (explicitCode) {
 		code = explicitCode;
 		title = explicitTitle ?? nameField ?? explicitCode;
+	} else if (nameField && fullNameField) {
+		code = nameField;
+		title = fullNameField;
 	} else {
 		const fallback = nameField ?? explicitTitle;
 		if (!fallback) {
 			throw new TemplateError(`${where} must include a course name or code`);
 		}
-		code = fallback;
+		code = fallback.slice(0, TEMPLATE_LIMITS.maxNameLength).trim();
 		title = explicitTitle ?? fallback;
 	}
 
@@ -259,7 +266,7 @@ function buildSemesterLabel(prefix: string | null, semName: string): string {
 	if (!prefix) return semName;
 	if (semName.toLowerCase().startsWith(prefix.toLowerCase())) return semName;
 	const combined = `${prefix} · ${semName}`;
-	if (combined.length <= TEMPLATE_LIMITS.maxNameLength) return combined;
+	if (combined.length <= TEMPLATE_LIMITS.maxTextLength) return combined;
 	return semName;
 }
 
@@ -311,11 +318,11 @@ export function parseCurriculumTemplate(payload: unknown): TemplateParseResult {
 		}
 
 		const templateName =
-			optionalText(root.template_name, 'template_name', TEMPLATE_LIMITS.maxNameLength) ??
-			optionalText(root.templateName, 'templateName', TEMPLATE_LIMITS.maxNameLength) ??
-			optionalText(root.name, 'name', TEMPLATE_LIMITS.maxNameLength);
-		const rootBranch = optionalText(root.branch, 'branch', TEMPLATE_LIMITS.maxNameLength);
-		const college = optionalText(root.college, 'college', TEMPLATE_LIMITS.maxNameLength);
+			optionalText(root.template_name, 'template_name', TEMPLATE_LIMITS.maxTextLength) ??
+			optionalText(root.templateName, 'templateName', TEMPLATE_LIMITS.maxTextLength) ??
+			optionalText(root.name, 'name', TEMPLATE_LIMITS.maxTextLength);
+		const rootBranch = optionalText(root.branch, 'branch', TEMPLATE_LIMITS.maxTextLength);
+		const college = optionalText(root.college, 'college', TEMPLATE_LIMITS.maxTextLength);
 		const note = optionalText(root.note, 'note', TEMPLATE_LIMITS.maxNoteLength);
 
 		if (!Array.isArray(root.semesters)) {
@@ -336,10 +343,10 @@ export function parseCurriculumTemplate(payload: unknown): TemplateParseResult {
 			const where = `semesters[${semIdx}]`;
 			const raw = asObject(value, where);
 
-			const nameField = optionalText(raw.name, `${where}.name`, TEMPLATE_LIMITS.maxNameLength);
-			const semField = optionalText(raw.semester, `${where}.semester`, TEMPLATE_LIMITS.maxNameLength);
-			const labelField = optionalText(raw.label, `${where}.label`, TEMPLATE_LIMITS.maxNameLength);
-			const semBranch = optionalText(raw.branch, `${where}.branch`, TEMPLATE_LIMITS.maxNameLength) ?? defaultBranch;
+			const nameField = optionalText(raw.name, `${where}.name`, TEMPLATE_LIMITS.maxTextLength);
+			const semField = optionalText(raw.semester, `${where}.semester`, TEMPLATE_LIMITS.maxTextLength);
+			const labelField = optionalText(raw.label, `${where}.label`, TEMPLATE_LIMITS.maxTextLength);
+			const semBranch = optionalText(raw.branch, `${where}.branch`, TEMPLATE_LIMITS.maxTextLength) ?? defaultBranch;
 
 			const semName = nameField ?? semField ?? labelField;
 			if (!semName) {
@@ -463,8 +470,8 @@ type ExportableSemester = Pick<SemesterMeta, 'label' | 'branch' | 'semester'> & 
 	courses: Course[];
 };
 
-const clampExportText = (value: string, fallback: string): string =>
-	value.trim().slice(0, TEMPLATE_LIMITS.maxNameLength) || fallback;
+const clampExportText = (value: string, fallback: string, maxLen: number): string =>
+	value.trim().slice(0, maxLen).trim() || fallback;
 
 /** Build a shareable, structure-only curriculum template JSON (strips all personal scores, grades, and class stats) */
 export function buildCurriculumTemplateExport(
@@ -476,22 +483,22 @@ export function buildCurriculumTemplateExport(
 		app: 'tracksem',
 		kind: 'template',
 		version: 1,
-		name: clampExportText(name, 'Custom Curriculum Template'),
+		name: clampExportText(name, 'Custom Curriculum Template', TEMPLATE_LIMITS.maxTextLength),
 		exportedAt,
 		semesters: semesters.map((sem, semIdx) => ({
-			name: clampExportText(sem.semester, `Semester ${semIdx + 1}`),
-			label: clampExportText(sem.label, `Semester ${semIdx + 1}`),
-			branch: clampExportText(sem.branch, 'custom'),
+			name: clampExportText(sem.semester, `Semester ${semIdx + 1}`, TEMPLATE_LIMITS.maxTextLength),
+			label: clampExportText(sem.label, `Semester ${semIdx + 1}`, TEMPLATE_LIMITS.maxTextLength),
+			branch: clampExportText(sem.branch, 'custom', TEMPLATE_LIMITS.maxTextLength),
 			courses: sem.courses.map((course) => {
 				const components: TemplateComponent[] = course.components.map((comp) => {
 					const subItems: TemplateSubItem[] | undefined = comp.subItems?.length
 						? comp.subItems.map((sub) => ({
-								name: clampExportText(sub.name, 'Sub-item'),
+								name: clampExportText(sub.name, 'Sub-item', TEMPLATE_LIMITS.maxNameLength),
 								maxScore: sub.maxScore
 							}))
 						: undefined;
 					return {
-						name: clampExportText(comp.name, 'Component'),
+						name: clampExportText(comp.name, 'Component', TEMPLATE_LIMITS.maxNameLength),
 						weight: comp.weight,
 						maxScore: comp.maxScore,
 						...(comp.bestOf !== undefined ? { bestOf: comp.bestOf } : {}),
@@ -499,9 +506,10 @@ export function buildCurriculumTemplateExport(
 						...(subItems ? { subItems } : {})
 					};
 				});
+				const code = clampExportText(course.name, 'Course', TEMPLATE_LIMITS.maxNameLength);
 				return {
-					code: clampExportText(course.name, 'Course'),
-					name: clampExportText(course.fullName, clampExportText(course.name, 'Course')),
+					code,
+					name: clampExportText(course.fullName, code, TEMPLATE_LIMITS.maxTextLength),
 					credits: course.credits ?? null,
 					color: course.color,
 					components

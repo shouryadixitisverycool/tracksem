@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
+    import { CUSTOM_TEMPLATE_ID } from "$lib/curriculumTemplate";
     import { PAST_GRADE_LETTERS, type Course, type GradingProfile, type MarkCutoffs, type PastGrades } from "$lib/types";
     import { getGrades } from "$lib/stores/grades.svelte";
     import { LETTERS, LETTER_CUTOFFS, getLetterColor, letterCutoffs } from "$lib/grading";
@@ -455,13 +456,15 @@
         <button class="btn danger" disabled={resetting} onclick={handleReset}>{resetting ? "resetting…" : "yes, reset"}</button>
         <button class="btn" onclick={() => (confirmReset = false)}>cancel</button>
     {:else}
-        <button
-            class="link muted"
-            onclick={() => {
-                resetError = null;
-                confirmReset = true;
-            }}>reset to the {course.name} template…</button
-        >
+        {#if course.templateId !== CUSTOM_TEMPLATE_ID}
+            <button
+                class="link muted"
+                onclick={() => {
+                    resetError = null;
+                    confirmReset = true;
+                }}>reset to the {course.name} template…</button
+            >
+        {/if}
         <button class="link danger" disabled={deleting} onclick={handleDelete}>{deleting ? "deleting…" : "delete course…"}</button>
         {#if resetError}<span class="error" role="alert">{resetError}</span>{/if}
     {/if}
